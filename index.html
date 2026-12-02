@@ -5,213 +5,356 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1422">
 <title>Мой автопарк</title>
-<style>:root{--bg:#0b1422;--side:#101c2d;--surface:#142238;--surface2:#192a42;--border:#263952;--text:#edf3fb;--muted:#91a2b9;--blue:#4b91f1;--green:#32c797;--amber:#eab363}*{box-sizing:border-box}body{background:var(--bg);color:var(--text);margin:0;font:14px Arial,sans-serif}button,input{font:inherit}button{cursor:pointer}.app{min-height:100vh;display:flex}.sidebar{background:var(--side);border-right:1px solid var(--border);flex-direction:column;flex-shrink:0;width:246px;padding:24px 15px;display:flex}.brand{align-items:center;gap:12px;padding:0 10px 30px;display:flex}.brand-icon{background:linear-gradient(135deg,#397fd9,#244c8a);border-radius:12px;place-items:center;width:42px;height:42px;font-size:21px;font-weight:700;display:grid}.brand strong{letter-spacing:1px;font-size:14px}.brand small{color:var(--muted);letter-spacing:1px;margin-top:5px;font-size:10px;display:block}.nav-label{color:#71849e;letter-spacing:1.5px;padding:12px;font-size:10px}.nav button{color:#aabbd0;text-align:left;background:0 0;border:0;border-radius:8px;align-items:center;gap:12px;width:100%;margin:2px 0;padding:13px 12px;display:flex}.nav button:hover{color:#fff;background:#1b2c43}.nav button.active{color:#fff;background:#203d62}.nav-icon{text-align:center;width:21px;font-size:17px}.side-bottom{border-top:1px solid var(--border);color:var(--muted);margin-top:auto;padding:18px 10px 0;font-size:11px;line-height:1.7}.main{flex:1;min-width:0}.topbar{border-bottom:1px solid var(--border);justify-content:space-between;align-items:center;height:76px;padding:0 32px;display:flex}.crumb{color:var(--muted);letter-spacing:1px;margin-bottom:6px;font-size:10px}.topbar h1{margin:0;font-size:20px}.user{align-items:center;gap:10px;display:flex}.avatar{background:#29466c;border-radius:50%;place-items:center;width:36px;height:36px;font-weight:700;display:grid}.user small{color:var(--muted);margin-top:4px;font-size:11px;display:block}.content{max-width:1600px;margin:auto;padding:30px 32px}.page{display:none}.page.active{display:block}.heading{justify-content:space-between;align-items:center;gap:15px;margin-bottom:24px;display:flex}.heading h2{margin:0;font-size:23px}.heading p{color:var(--muted);margin:7px 0 0;font-size:12px}.tag{border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:8px 11px;font-size:11px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));gap:15px;display:grid}.stat,.panel{background:var(--surface);border:1px solid var(--border);border-radius:11px}.stat{padding:19px}.stat-label{color:var(--muted);font-size:12px}.stat-value{margin:13px 0 7px;font-size:29px;font-weight:700}.stat-note{color:var(--muted);font-size:11px}.panel{margin-top:18px;padding:21px}.panel-head{justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px;display:flex}.panel-head h3{margin:0;font-size:14px}.muted{color:var(--muted)}.small{font-size:11px}.columns{grid-template-columns:1.6fr 1fr;gap:17px;display:grid}.welcome{background:linear-gradient(110deg,#172d4a,#142238);border:1px solid #2b4668;border-radius:12px;margin-bottom:20px;padding:25px}.welcome .eyebrow{color:#8fb9f2;letter-spacing:1.4px;font-size:10px}.welcome h2{margin:12px 0 8px;font-size:24px}.welcome p{color:#aabbd0;max-width:650px;margin:0;font-size:12px;line-height:1.6}.quick-links{flex-wrap:wrap;gap:9px;margin-top:19px;display:flex}.quick-links button,.btn{border:1px solid var(--border);color:#e8f1ff;background:#203653;border-radius:7px;padding:10px 13px;font-size:11px}.quick-links button:hover,.btn:hover{border-color:var(--blue)}.table-tools{align-items:center;gap:10px;display:flex}.search{color:#fff;border:1px solid var(--border);background:#0d1929;border-radius:7px;outline:none;width:260px;max-width:100%;padding:11px 12px}.search:focus{border-color:var(--blue)}.table-scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:720px}th{text-align:left;color:#879ab3;letter-spacing:.7px;border-bottom:1px solid var(--border);padding:14px 12px;font-size:10px;font-weight:600}td{border-bottom:1px solid #22334b;padding:15px 12px;font-size:12px}tbody tr:hover{background:#192b43}.vehicle{align-items:center;gap:11px;display:flex}.truck{background:#203956;border-radius:8px;place-items:center;width:35px;height:35px;font-size:17px;display:grid}.vehicle b{font-size:12px}.vehicle small{color:var(--muted);margin-top:4px;font-size:10px;display:block}.pill{color:#c3d0e0;background:#28354a;border-radius:20px;padding:6px 9px;font-size:10px;display:inline-block}.pill.green{color:#63d8b0;background:#153b35}.pill.amber{color:#edc17a;background:#42351f}.empty{text-align:center;color:var(--muted);padding:35px}.info-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;display:grid}.info-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:19px}.info-card h3{margin:0 0 10px;font-size:13px}.info-card p{color:var(--muted);margin:0;font-size:12px;line-height:1.6}.status-line{border-bottom:1px solid var(--border);justify-content:space-between;align-items:center;padding:14px 0;font-size:12px;display:flex}.status-line:last-child{border:0}.dot{background:var(--amber);border-radius:50%;width:7px;height:7px;margin-right:8px;display:inline-block}.map-empty{text-align:center;background:#101e30;border:1px dashed #3b506b;border-radius:9px;place-items:center;height:300px;padding:25px;display:grid}.map-empty strong{margin-bottom:9px;display:block}.map-empty p{max-width:390px;color:var(--muted);font-size:12px;line-height:1.6}footer{color:#657991;padding:18px 32px;font-size:10px}.mobile-nav{display:none}@media (width<=1100px){.sidebar{width:215px}.content{padding:24px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.columns{grid-template-columns:1fr}}@media (width<=700px){.sidebar{display:none}.app{padding-bottom:72px;display:block}.topbar{height:65px;padding:0 15px}.topbar h1{font-size:17px}.content{padding:19px 14px}.heading h2{font-size:20px}.stats{gap:9px}.stat{padding:13px}.stat-value{font-size:24px}.stat-label{font-size:11px}.welcome{padding:19px}.welcome h2{font-size:20px}.info-grid{grid-template-columns:1fr}.panel{padding:15px}.table-tools,.search{width:100%}.mobile-nav{z-index:10;border-top:1px solid var(--border);padding:9px 3px calc(9px + env(safe-area-inset-bottom));background:#101c2d;justify-content:space-around;display:flex;position:fixed;bottom:0;left:0;right:0}.mobile-nav button{color:#91a4bd;background:0 0;border:0;flex-direction:column;align-items:center;gap:5px;font-size:10px;display:flex}.mobile-nav button span{font-size:18px}.mobile-nav button.active{color:#70aaff}footer{padding:15px}}</style>
+<style>
+:root {
+  --bg:#0b1422; --side:#101c2d; --surface:#142238;
+  --surface2:#192a42; --border:#263952;
+  --text:#edf3fb; --muted:#91a2b9;
+  --blue:#4b91f1; --green:#32c797; --amber:#eab363;
+}
+* {box-sizing:border-box}
+body {margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
+button,input {font:inherit}
+button {cursor:pointer}
+.app {min-height:100vh;display:flex}
+.sidebar {
+  background:var(--side);border-right:1px solid var(--border);
+  width:245px;padding:24px 15px;display:flex;flex-direction:column;
+  flex-shrink:0
+}
+.brand {display:flex;align-items:center;gap:12px;padding:0 10px 30px}
+.brand-icon {
+  background:linear-gradient(135deg,#397fd9,#244c8a);
+  border-radius:12px;width:42px;height:42px;
+  display:grid;place-items:center;font-size:21px;font-weight:bold
+}
+.brand strong {letter-spacing:1px}
+.brand small {display:block;color:var(--muted);margin-top:5px;font-size:10px}
+.nav-label {color:#71849e;letter-spacing:1.5px;padding:12px;font-size:10px}
+.nav button {
+  display:flex;align-items:center;gap:12px;width:100%;
+  color:#aabbd0;background:transparent;border:0;
+  border-radius:8px;padding:13px 12px;margin:2px 0;text-align:left
+}
+.nav button:hover,.nav button.active {color:white;background:#203d62}
+.nav-icon {width:21px;text-align:center;font-size:17px}
+.side-bottom {
+  border-top:1px solid var(--border);color:var(--muted);
+  margin-top:auto;padding:18px 10px 0;font-size:11px;line-height:1.7
+}
+.main {flex:1;min-width:0}
+.topbar {
+  height:76px;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;justify-content:space-between;padding:0 32px
+}
+.crumb {color:var(--muted);letter-spacing:1px;margin-bottom:6px;font-size:10px}
+.topbar h1 {margin:0;font-size:20px}
+.user {display:flex;align-items:center;gap:10px}
+.avatar {
+  width:36px;height:36px;border-radius:50%;background:#29466c;
+  display:grid;place-items:center;font-weight:bold
+}
+.user small {display:block;color:var(--muted);margin-top:4px;font-size:11px}
+.content {max-width:1600px;margin:auto;padding:30px 32px}
+.page {display:none}
+.page.active {display:block}
+.heading {
+  display:flex;justify-content:space-between;align-items:center;
+  gap:15px;margin-bottom:24px
+}
+.heading h2 {margin:0;font-size:23px}
+.heading p {color:var(--muted);margin:7px 0 0;font-size:12px}
+.tag {border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:8px 11px;font-size:11px}
+.stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+.stat,.panel {background:var(--surface);border:1px solid var(--border);border-radius:11px}
+.stat {padding:19px}
+.stat-label {color:var(--muted);font-size:12px}
+.stat-value {margin:13px 0 7px;font-size:29px;font-weight:bold}
+.stat-note {color:var(--muted);font-size:11px}
+.panel {margin-top:18px;padding:21px}
+.panel-head {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}
+.panel-head h3 {margin:0;font-size:14px}
+.muted {color:var(--muted)}
+.small {font-size:11px}
+.columns {display:grid;grid-template-columns:1.6fr 1fr;gap:17px}
+.welcome {
+  background:linear-gradient(110deg,#172d4a,#142238);
+  border:1px solid #2b4668;border-radius:12px;margin-bottom:20px;padding:25px
+}
+.welcome .eyebrow {color:#8fb9f2;letter-spacing:1.4px;font-size:10px}
+.welcome h2 {margin:12px 0 8px;font-size:24px}
+.welcome p {color:#aabbd0;max-width:650px;margin:0;font-size:12px;line-height:1.6}
+.quick-links {display:flex;flex-wrap:wrap;gap:9px;margin-top:19px}
+.quick-links button,.btn {
+  border:1px solid var(--border);color:#e8f1ff;
+  background:#203653;border-radius:7px;padding:10px 13px;font-size:11px
+}
+.quick-links button:hover,.btn:hover {border-color:var(--blue)}
+.table-tools {display:flex;align-items:center;gap:10px}
+.search {
+  color:white;border:1px solid var(--border);background:#0d1929;
+  border-radius:7px;outline:none;width:260px;max-width:100%;padding:11px 12px
+}
+.search:focus {border-color:var(--blue)}
+.table-scroll {overflow-x:auto}
+table {border-collapse:collapse;width:100%;min-width:600px}
+th {
+  color:var(--muted);font-size:11px;font-weight:normal;
+  text-align:left;padding:13px 10px;border-bottom:1px solid var(--border)
+}
+td {padding:15px 10px;border-bottom:1px solid #22344b;font-size:12px}
+tr:last-child td {border-bottom:0}
+.status {display:inline-block;padding:6px 9px;border-radius:20px;font-size:10px}
+.status.good {background:#123d37;color:#5ee0b6}
+.status.warn {background:#49351e;color:#f1c47d}
+.status.off {background:#3c2930;color:#e9a2ad}
+.info-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.info-item {padding:15px;background:#0e1a2a;border:1px solid var(--border);border-radius:8px}
+.info-item span {display:block;color:var(--muted);font-size:11px;margin-bottom:8px}
+.info-item strong {font-size:14px}
+.notice {
+  border:1px solid #72552d;background:#302719;color:#f0c77e;
+  padding:13px 15px;border-radius:8px;font-size:12px;line-height:1.5
+}
+.empty {
+  min-height:170px;display:grid;place-items:center;text-align:center;
+  color:var(--muted);line-height:1.7
+}
+.mobile-nav {display:none}
+@media(max-width:900px) {
+  .sidebar {width:205px}
+  .stats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .columns {grid-template-columns:1fr}
+}
+@media(max-width:650px) {
+  .app {display:block;padding-bottom:70px}
+  .sidebar {display:none}
+  .topbar {height:65px;padding:0 16px}
+  .content {padding:20px 14px}
+  .heading {align-items:flex-start;flex-direction:column}
+  .heading h2 {font-size:20px}
+  .stats {gap:9px}
+  .stat {padding:14px}
+  .stat-value {font-size:23px}
+  .panel {padding:15px}
+  .search {width:100%}
+  .table-tools {width:100%}
+  .user {font-size:11px}
+  .mobile-nav {
+    display:flex;position:fixed;bottom:0;left:0;right:0;
+    height:64px;background:#101c2d;border-top:1px solid var(--border);
+    justify-content:space-around;z-index:10
+  }
+  .mobile-nav button {
+    background:transparent;border:0;color:var(--muted);
+    font-size:10px;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:4px
+  }
+  .mobile-nav button.active {color:#8fb9f2}
+  .mobile-nav span {font-size:18px}
+  .info-grid {grid-template-columns:1fr}
+}
+</style>
 </head>
 <body>
 <div class="app">
 <aside class="sidebar">
- <div class="brand"><div class="brand-icon">А</div><div><strong>МОЙ АВТОПАРК</strong><small>FLEET MANAGEMENT</small></div></div>
- <div class="nav-label">УПРАВЛЕНИЕ</div>
- <nav class="nav">
-  <button class="active" data-page="home"><span class="nav-icon">▦</span>Обзор</button>
-  <button data-page="cars"><span class="nav-icon">▣</span>Автопарк</button>
-  <button data-page="gps"><span class="nav-icon">⌖</span>GPS-мониторинг</button>
-  <button data-page="fuel"><span class="nav-icon">◉</span>Топливо</button>
-  <button data-page="drivers"><span class="nav-icon">♙</span>Водители</button>
-  <button data-page="repairs"><span class="nav-icon">⚙</span>Ремонты</button>
-  <button data-page="trips"><span class="nav-icon">⇄</span>Рейсы</button>
-  <button data-page="finance"><span class="nav-icon">₽</span>Финансы</button>
-  <button data-page="reports"><span class="nav-icon">▤</span>Отчёты</button>
- </nav>
- <div class="side-bottom">● Демонстрационная версия<br>Реальные данные не подключены</div>
+  <div class="brand">
+    <div class="brand-icon">А</div>
+    <div><strong>МОЙ АВТОПАРК</strong><small>FLEET MANAGEMENT</small></div>
+  </div>
+  <div class="nav-label">ГЛАВНОЕ МЕНЮ</div>
+  <nav class="nav" id="sideNav">
+    <button class="active" data-page="dashboard"><span class="nav-icon">▦</span>Обзор</button>
+    <button data-page="vehicles"><span class="nav-icon">🚛</span>Транспорт</button>
+    <button data-page="gps"><span class="nav-icon">◎</span>GPS-мониторинг</button>
+    <button data-page="fuel"><span class="nav-icon">⛽</span>Топливо</button>
+    <button data-page="drivers"><span class="nav-icon">♙</span>Водители</button>
+    <button data-page="repairs"><span class="nav-icon">⚙</span>Ремонты</button>
+    <button data-page="trips"><span class="nav-icon">⇄</span>Рейсы</button>
+    <button data-page="finance"><span class="nav-icon">₽</span>Финансы</button>
+    <button data-page="reports"><span class="nav-icon">▤</span>Отчёты</button>
+    <button data-page="settings"><span class="nav-icon">⚙</span>Настройки</button>
+  </nav>
+  <div class="side-bottom">Система управления автопарком<br>Демонстрационная версия</div>
 </aside>
 
-<div class="main">
+<main class="main">
 <header class="topbar">
- <div><div class="crumb">МОЙ АВТОПАРК / <span id="crumb">ОБЗОР</span></div><h1 id="topTitle">Обзор</h1></div>
- <div class="user"><div class="avatar">А</div><div><b>Администратор</b><small>Локальный просмотр</small></div></div>
+  <div><div class="crumb">УПРАВЛЕНИЕ / АВТОПАРК</div><h1 id="pageTitle">Обзор</h1></div>
+  <div class="user"><div class="avatar">А</div><div>Администратор<small>Демо-режим</small></div></div>
 </header>
 
-<main class="content">
-<section class="page active" id="home">
- <div class="welcome">
-  <div class="eyebrow">СИСТЕМА УПРАВЛЕНИЯ ТРАНСПОРТОМ</div>
-  <h2>Рабочее пространство автопарка</h2>
-  <p>Единая панель для контроля автомобилей, GPS, топлива, водителей, ремонтов и финансов. Сейчас отображаются демонстрационные записи.</p>
-  <div class="quick-links">
-   <button data-page="cars">Открыть автопарк →</button>
-   <button data-page="gps">GPS-мониторинг →</button>
-   <button data-page="reports">Отчёты →</button>
+<div class="content">
+<section class="page active" id="dashboard">
+  <div class="welcome">
+    <div class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
+    <h2>Добро пожаловать в автопарк</h2>
+    <p>Единая система контроля транспорта, водителей, топлива, ремонтов и финансов. Сейчас отображаются тестовые данные.</p>
+    <div class="quick-links">
+      <button data-go="vehicles">Открыть транспорт</button>
+      <button data-go="gps">GPS-мониторинг</button>
+      <button data-go="reports">Посмотреть отчёты</button>
+    </div>
   </div>
- </div>
- <div class="stats">
-  <div class="stat"><div class="stat-label">Автомобилей в демо-списке</div><div class="stat-value">7</div><div class="stat-note">СА-01 — СА-07</div></div>
-  <div class="stat"><div class="stat-label">Целевой размер автопарка</div><div class="stat-value">80</div><div class="stat-note">Планируемый масштаб системы</div></div>
-  <div class="stat"><div class="stat-label">GPS-подключение</div><div class="stat-value">—</div><div class="stat-note">Ожидает интеграции</div></div>
-  <div class="stat"><div class="stat-label">Данные топливных карт</div><div class="stat-value">—</div><div class="stat-note">Ожидает импорта</div></div>
- </div>
- <div class="columns">
-  <div class="panel">
-   <div class="panel-head"><h3>Автомобили в системе</h3><button class="btn" data-page="cars">Открыть список →</button></div>
-   <div class="table-scroll"><table><thead><tr><th>АВТОМОБИЛЬ</th><th>МАРКА</th><th>ТИП</th><th>СТАТУС</th></tr></thead><tbody id="homeRows"></tbody></table></div>
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Всего машин в системе</div><div class="stat-value">7</div><div class="stat-note">Из планируемых 80</div></div>
+    <div class="stat"><div class="stat-label">На линии</div><div class="stat-value">7</div><div class="stat-note">Тестовый статус</div></div>
+    <div class="stat"><div class="stat-label">Требуют внимания</div><div class="stat-value">0</div><div class="stat-note">Тестовые данные</div></div>
+    <div class="stat"><div class="stat-label">GPS-подключение</div><div class="stat-value">—</div><div class="stat-note">Не подключено</div></div>
   </div>
-  <div class="panel">
-   <div class="panel-head"><h3>Состояние интеграций</h3></div>
-   <div class="status-line"><span>GPS АО «ГЛОНАСС»</span><span class="pill amber">Не подключено</span></div>
-   <div class="status-line"><span>Топливные карты</span><span class="pill amber">Не подключены</span></div>
-   <div class="status-line"><span>Общая база данных</span><span class="pill amber">Не настроена</span></div>
-   <div class="status-line"><span>Доступ директора</span><span class="pill amber">Не настроен</span></div>
+  <div class="columns">
+    <div class="panel">
+      <div class="panel-head"><h3>Последний транспорт</h3><span class="muted small">7 единиц</span></div>
+      <div class="table-scroll"><table><thead><tr><th>Номер</th><th>Модель</th><th>Статус</th></tr></thead><tbody id="recentRows"></tbody></table></div>
+    </div>
+    <div class="panel">
+      <div class="panel-head"><h3>Состояние системы</h3></div>
+      <div class="info-grid">
+        <div class="info-item"><span>База данных</span><strong>Не подключена</strong></div>
+        <div class="info-item"><span>GPS</span><strong>Не подключён</strong></div>
+        <div class="info-item"><span>Топливные карты</span><strong>Не подключены</strong></div>
+        <div class="info-item"><span>Доступ директора</span><strong>Не настроен</strong></div>
+      </div>
+    </div>
   </div>
- </div>
 </section>
 
-<section class="page" id="cars">
- <div class="heading"><div><h2>Автопарк</h2><p>Реестр транспортных средств</p></div><span class="tag">7 демонстрационных записей</span></div>
- <div class="stats">
-  <div class="stat"><div class="stat-label">Записей в списке</div><div class="stat-value">7</div></div>
-  <div class="stat"><div class="stat-label">Марка</div><div class="stat-value">HOWO</div></div>
-  <div class="stat"><div class="stat-label">Тип техники</div><div class="stat-value">Самосвал</div></div>
-  <div class="stat"><div class="stat-label">Реальные статусы</div><div class="stat-value">—</div></div>
- </div>
- <div class="panel">
-  <div class="panel-head"><h3>Реестр автомобилей</h3><div class="table-tools"><input id="search" class="search" placeholder="Поиск по номеру..."></div></div>
-  <div class="table-scroll"><table><thead><tr><th>НОМЕР</th><th>МАРКА</th><th>ТИП</th><th>ВОДИТЕЛЬ</th><th>ПРОБЕГ</th><th>СОСТОЯНИЕ</th></tr></thead><tbody id="carRows"></tbody></table></div>
- </div>
+<section class="page" id="vehicles">
+  <div class="heading"><div><h2>Транспортные средства</h2><p>Список машин автопарка</p></div><span class="tag">7 тестовых единиц</span></div>
+  <div class="panel">
+    <div class="panel-head"><h3>Реестр транспорта</h3><div class="table-tools"><input class="search" id="vehicleSearch" placeholder="Поиск по номеру..."></div></div>
+    <div class="table-scroll"><table><thead><tr><th>Номер</th><th>Марка</th><th>Тип</th><th>Пробег</th><th>Статус</th></tr></thead><tbody id="vehicleRows"></tbody></table></div>
+  </div>
 </section>
 
 <section class="page" id="gps">
- <div class="heading"><div><h2>GPS-мониторинг</h2><p>Местоположение и движение транспорта</p></div><span class="pill amber">Интеграция не настроена</span></div>
- <div class="stats">
-  <div class="stat"><div class="stat-label">Трекеры в автопарке</div><div class="stat-value">—</div><div class="stat-note">Нет данных из кабинета</div></div>
-  <div class="stat"><div class="stat-label">Машины на карте</div><div class="stat-value">—</div><div class="stat-note">Координаты не получены</div></div>
-  <div class="stat"><div class="stat-label">Последнее обновление</div><div class="stat-value">—</div><div class="stat-note">Нет сигнала интеграции</div></div>
-  <div class="stat"><div class="stat-label">Источник</div><div class="stat-value" style="font-size:18px">АО ГЛОНАСС</div><div class="stat-note">Ожидает настройки</div></div>
- </div>
- <div class="panel"><div class="panel-head"><h3>Карта транспорта</h3><span class="tag">Карта пока не подключена</span></div><div class="map-empty"><div><strong>⌖ Здесь будет карта автопарка</strong><p>После настройки защищённого обмена данными с системой АО «ГЛОНАСС» здесь появятся реальные координаты автомобилей и время последнего сигнала.</p></div></div></div>
+  <div class="heading"><div><h2>GPS-мониторинг</h2><p>Местоположение и состояние транспорта</p></div><span class="tag">Нет подключения</span></div>
+  <div class="notice">GPS пока не подключён к системе. Для автоматического получения координат потребуется согласованный доступ к данным АО «ГЛОНАСС» через API или другой поддерживаемый способ интеграции.</div>
+  <div class="panel"><div class="panel-head"><h3>Карта автопарка</h3></div><div class="empty">◎<br>Карта появится после подключения GPS-данных.<br>Сейчас реальные координаты не загружаются.</div></div>
 </section>
 
 <section class="page" id="fuel">
- <div class="heading"><div><h2>Топливо</h2><p>Заправки, топливные карты и расход</p></div></div>
- <div class="stats">
-  <div class="stat"><div class="stat-label">Покупки топлива</div><div class="stat-value">—</div><div class="stat-note">Нет импортированных данных</div></div>
-  <div class="stat"><div class="stat-label">Объём, литры</div><div class="stat-value">—</div><div class="stat-note">Нет импортированных данных</div></div>
-  <div class="stat"><div class="stat-label">Стоимость</div><div class="stat-value">—</div><div class="stat-note">Нет финансовых данных</div></div>
-  <div class="stat"><div class="stat-label">Фактический расход</div><div class="stat-value">—</div><div class="stat-note">Нужны данные о пробеге и топливе</div></div>
- </div>
- <div class="panel"><h3>Журнал заправок</h3><p class="muted">Здесь будут дата, автомобиль, АЗС, литры, стоимость и источник данных. Покупки по карте и фактический расход будут учитываться отдельно.</p></div>
+  <div class="heading"><div><h2>Топливо</h2><p>Заправки, расходы и потребление</p></div></div>
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Заправки</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+    <div class="stat"><div class="stat-label">Литры</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+    <div class="stat"><div class="stat-label">Расход</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+    <div class="stat"><div class="stat-label">Стоимость</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+  </div>
+  <div class="panel"><div class="empty">Данные появятся после подключения топливных карт или загрузки отчётов.</div></div>
 </section>
 
 <section class="page" id="drivers">
- <div class="heading"><div><h2>Водители</h2><p>Сотрудники и закрепление за автомобилями</p></div></div>
- <div class="info-grid">
-  <div class="info-card"><h3>Карточки сотрудников</h3><p>Список водителей и рабочая информация.</p></div>
-  <div class="info-card"><h3>Назначение автомобилей</h3><p>Закрепление водителей за транспортом и история назначений.</p></div>
-  <div class="info-card"><h3>История работы</h3><p>Рейсы и рабочая статистика по каждому сотруднику.</p></div>
- </div>
- <div class="panel"><h3>Реестр водителей</h3><p class="muted">Данные сотрудников ещё не добавлены.</p></div>
+  <div class="heading"><div><h2>Водители</h2><p>Сведения о водителях и закреплённом транспорте</p></div></div>
+  <div class="panel"><div class="empty">Список водителей пока не заполнен.<br>Личные данные сотрудников в демоверсию не добавляются.</div></div>
 </section>
 
 <section class="page" id="repairs">
- <div class="heading"><div><h2>Ремонты и обслуживание</h2><p>Техническое состояние и история работ</p></div></div>
- <div class="stats">
-  <div class="stat"><div class="stat-label">Открытые заявки</div><div class="stat-value">—</div></div>
-  <div class="stat"><div class="stat-label">На обслуживании</div><div class="stat-value">—</div></div>
-  <div class="stat"><div class="stat-label">Расходы на ремонт</div><div class="stat-value">—</div></div>
-  <div class="stat"><div class="stat-label">Ближайшее ТО</div><div class="stat-value">—</div></div>
- </div>
- <div class="panel"><h3>Журнал ремонтов</h3><p class="muted">Здесь будут дата, автомобиль, неисправность, работы, запчасти, стоимость и дата следующего обслуживания.</p></div>
+  <div class="heading"><div><h2>Ремонты и обслуживание</h2><p>Техническое состояние и история обслуживания</p></div></div>
+  <div class="panel"><div class="empty">Записи о ремонтах появятся после подключения базы данных.</div></div>
 </section>
 
 <section class="page" id="trips">
- <div class="heading"><div><h2>Рейсы</h2><p>Маршруты и эффективность перевозок</p></div></div>
- <div class="info-grid">
-  <div class="info-card"><h3>Маршруты</h3><p>Отправление, назначение, расстояние и даты.</p></div>
-  <div class="info-card"><h3>Выполненные рейсы</h3><p>История перевозок и объём выполненной работы.</p></div>
-  <div class="info-card"><h3>Прибыльность</h3><p>Сравнение выручки и затрат по каждому рейсу.</p></div>
- </div>
- <div class="panel"><h3>Журнал рейсов</h3><p class="muted">Реальные рейсы ещё не загружены.</p></div>
+  <div class="heading"><div><h2>Рейсы</h2><p>Маршруты, поездки и эффективность</p></div></div>
+  <div class="panel"><div class="empty">Рейсы пока не загружены.</div></div>
 </section>
 
 <section class="page" id="finance">
- <div class="heading"><div><h2>Финансы</h2><p>Доходы, расходы и результат работы</p></div></div>
- <div class="stats">
-  <div class="stat"><div class="stat-label">Выручка</div><div class="stat-value">—</div></div>
-  <div class="stat"><div class="stat-label">Расходы</div><div class="stat-value">—</div></div>
-  <div class="stat"><div class="stat-label">Финансовый результат</div><div class="stat-value">—</div></div>
-  <div class="stat"><div class="stat-label">Период</div><div class="stat-value">—</div></div>
- </div>
- <div class="panel"><h3>Финансовая аналитика</h3><p class="muted">Здесь будут затраты на топливо, ремонты, зарплаты, доходы от перевозок и результат по каждой машине.</p></div>
+  <div class="heading"><div><h2>Финансы</h2><p>Доходы, расходы и рентабельность</p></div></div>
+  <div class="stats">
+    <div class="stat"><div class="stat-label">Доходы</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+    <div class="stat"><div class="stat-label">Расходы</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+    <div class="stat"><div class="stat-label">Прибыль</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+    <div class="stat"><div class="stat-label">На 1 км</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+  </div>
+  <div class="panel"><div class="empty">Финансовые показатели появятся после подключения защищённой базы данных.</div></div>
 </section>
 
 <section class="page" id="reports">
- <div class="heading"><div><h2>Отчёты</h2><p>Сводная аналитика для руководителя</p></div></div>
- <div class="info-grid">
-  <div class="info-card"><h3>Автопарк</h3><p>Состав, статусы и доступность техники.</p></div>
-  <div class="info-card"><h3>Топливо</h3><p>Покупки, объём и расход.</p></div>
-  <div class="info-card"><h3>Ремонты</h3><p>Обслуживание и затраты.</p></div>
-  <div class="info-card"><h3>Рейсы</h3><p>Маршруты, пробег и объём перевозок.</p></div>
-  <div class="info-card"><h3>Финансы</h3><p>Доходы, расходы и прибыльность.</p></div>
-  <div class="info-card"><h3>Водители</h3><p>Назначения и рабочая статистика.</p></div>
- </div>
- <div class="panel"><p class="muted">Формирование отчётов станет доступно после подключения базы данных и загрузки информации.</p></div>
+  <div class="heading"><div><h2>Отчёты</h2><p>Сводная информация по автопарку</p></div></div>
+  <div class="panel"><div class="empty">Отчёты станут доступны после загрузки фактических данных.</div></div>
 </section>
-</main>
-<footer>МОЙ АВТОПАРК · ДЕМОНСТРАЦИОННЫЙ ИНТЕРФЕЙС</footer>
+
+<section class="page" id="settings">
+  <div class="heading"><div><h2>Настройки</h2><p>Подключения и параметры системы</p></div></div>
+  <div class="panel">
+    <div class="notice">Демонстрационная версия. Не вводите здесь пароли, API-ключи или реальные данные автопарка.</div>
+    <div class="info-grid" style="margin-top:16px">
+      <div class="info-item"><span>База данных</span><strong>Ожидает подключения</strong></div>
+      <div class="info-item"><span>АО «ГЛОНАСС»</span><strong>Ожидает настройки API</strong></div>
+      <div class="info-item"><span>Роль администратора</span><strong>Макет интерфейса</strong></div>
+      <div class="info-item"><span>Роль директора</span><strong>Макет интерфейса</strong></div>
+    </div>
+  </div>
+</section>
 </div>
+</main>
 </div>
 
-<nav class="mobile-nav">
- <button class="active" data-page="home"><span>▦</span>Обзор</button>
- <button data-page="cars"><span>▣</span>Машины</button>
- <button data-page="gps"><span>⌖</span>GPS</button>
- <button data-page="fuel"><span>◉</span>Топливо</button>
- <button data-page="drivers"><span>•••</span>Ещё</button>
+<nav class="mobile-nav" id="mobileNav">
+  <button class="active" data-page="dashboard"><span>▦</span>Обзор</button>
+  <button data-page="vehicles"><span>🚛</span>Транспорт</button>
+  <button data-page="gps"><span>◎</span>GPS</button>
+  <button data-page="fuel"><span>⛽</span>Топливо</button>
+  <button data-page="reports"><span>▤</span>Отчёты</button>
 </nav>
 
 <script>
-const titles={
- home:"Обзор",cars:"Автопарк",gps:"GPS-мониторинг",fuel:"Топливо",
- drivers:"Водители",repairs:"Ремонты",trips:"Рейсы",
- finance:"Финансы",reports:"Отчёты"
-};
-const vehicles=[
- ["СА-01","HOWO","Самосвал"],
- ["СА-02","HOWO","Самосвал"],
- ["СА-03","HOWO","Самосвал"],
- ["СА-04","HOWO","Самосвал"],
- ["СА-05","HOWO","Самосвал"],
- ["СА-06","HOWO","Самосвал"],
- ["СА-07","HOWO","Самосвал"]
-];
-function row(v){
- return `<tr>
- <td><div class="vehicle"><span class="truck">🚛</span><div><b>${v[0]}</b></div></div></td>
- <td>${v[1]}</td><td>${v[2]}</td><td>Не назначен</td>
- <td>—</td><td><span class="pill">Нет данных</span></td>
- </tr>`;
-}
-document.getElementById("carRows").innerHTML=vehicles.map(row).join("");
-document.getElementById("homeRows").innerHTML=vehicles.slice(0,4).map(row).join("");
+const vehicles = Array.from({length:7},(_,i)=>({
+  number:`СА-0${i+1}`,
+  brand:"HOWO",
+  type:"Самосвал",
+  mileage:"—",
+  status:"Работает"
+}));
 
-function showPage(id){
- if(!titles[id])return;
- document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));
- document.querySelectorAll("[data-page]").forEach(b=>b.classList.toggle("active",b.dataset.page===id));
- document.getElementById("topTitle").textContent=titles[id];
- document.getElementById("crumb").textContent=titles[id].toUpperCase();
- window.scrollTo(0,0);
+const titles = {
+  dashboard:"Обзор",vehicles:"Транспорт",
+  gps:"GPS-мониторинг",fuel:"Топливо",
+  drivers:"Водители",repairs:"Ремонты",
+  trips:"Рейсы",finance:"Финансы",
+  reports:"Отчёты",settings:"Настройки"
+};
+
+function fillVehicles(list=vehicles) {
+  const html=list.map(v=>`
+    <tr>
+      <td><strong>${v.number}</strong></td>
+      <td>${v.brand}</td>
+      <td>${v.type}</td>
+      <td>${v.mileage}</td>
+      <td><span class="status good">${v.status}</span></td>
+    </tr>`).join("");
+  document.getElementById("vehicleRows").innerHTML=html;
+  document.getElementById("recentRows").innerHTML=list.slice(0,5).map(v=>`
+    <tr><td><strong>${v.number}</strong></td><td>${v.brand} ${v.type}</td>
+    <td><span class="status good">${v.status}</span></td></tr>`).join("");
 }
-document.addEventListener("click",e=>{
- const b=e.target.closest("[data-page]");
- if(b)showPage(b.dataset.page);
+
+function showPage(id) {
+  if(!titles[id]) return;
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+  document.getElementById("pageTitle").textContent=titles[id];
+  document.querySelectorAll("[data-page]").forEach(b=>{
+    b.classList.toggle("active",b.dataset.page===id);
+  });
+  window.scrollTo(0,0);
+}
+
+document.querySelectorAll("[data-page]").forEach(button=>{
+  button.addEventListener("click",()=>showPage(button.dataset.page));
 });
-document.getElementById("search").addEventListener("input",e=>{
- const q=e.target.value.trim().toLowerCase();
- const found=vehicles.filter(v=>v.join(" ").toLowerCase().includes(q));
- document.getElementById("carRows").innerHTML=found.length
- ?found.map(row).join()
- :'<tr><td colspan="6" class="empty">Автомобили не найдены</td></tr>';
+document.querySelectorAll("[data-go]").forEach(button=>{
+  button.addEventListener("click",()=>showPage(button.dataset.go));
 });
+document.getElementById("vehicleSearch").addEventListener("input",e=>{
+  const q=e.target.value.toLowerCase();
+  fillVehicles(vehicles.filter(v=>v.number.toLowerCase().includes(q)));
+});
+
+fillVehicles();
 </script>
 </body>
 </html>
