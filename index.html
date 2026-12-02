@@ -1,0 +1,39 @@
+<<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мой автопарк</title>
+
+    <link rel="stylesheet" href="./style.css">
+</head>
+
+<body>
+
+    <div class="layout">
+
+        <aside class="sidebar">
+            <h2>МОЙ АВТОПАРК</h2>
+
+            <button onclick="showPage('Главная')">Главная</button>
+            <button onclick="showPage('Автопарк')">Автопарк</button>
+            <button onclick="showPage('GPS-мониторинг')">GPS-мониторинг</button>
+            <button onclick="showPage('Топливо')">Топливо</button>
+            <button onclick="showPage('Водители')">Водители</button>
+            <button onclick="showPage('Ремонты')">Ремонты</button>
+            <button onclick="showPage('Рейсы')">Рейсы</button>
+            <button onclick="showPage('Финансы')">Финансы</button>
+            <button onclick="showPage('Отчёты')">Отчёты</button>
+        </aside>
+
+        <main class="content">
+            <h1 id="pageTitle">Главная</h1>
+            <div id="pageContent"></div>
+        </main>
+
+    </div>
+
+    <script src="./script.js"></script>
+
+</body>
+</html>
