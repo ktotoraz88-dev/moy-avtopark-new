@@ -1,262 +1,158 @@
+(() => {
+  "use strict";
+  const KEY = "my_fleet_full_v2";
+  const VEHICLES = ["СА-01","СА-02","СА-03","СА-04","СА-05","СА-06","СА-07"];
+  const $ = id => document.getElementById(id);
+  const money = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0) + " ₽";
+  const qty = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0);
+  const todayISO = () => new Date().toISOString().slice(0,10);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const blank = () => ({vehicles:VEHICLES.map(number=>({number,brand:"HOWO",type:"Самосвал",status:"Работает",mileage:0})),fuel:[],fines:[],finance:[],drivers:[],repairs:[],fuelNorms:{},monthlyMileage:{}});
+  let db;
+  try { db = JSON.parse(localStorage.getItem(KEY) || "null") || blank(); } catch { db = blank(); }
+  for (const k of ["vehicles","fuel","fines","finance","drivers","repairs"]) if (!Array.isArray(db[k])) db[k]=[];
+  if (!db.fuelNorms || typeof db.fuelNorms !== "object") db.fuelNorms={};
+  if (!db.monthlyMileage || typeof db.monthlyMileage !== "object") db.monthlyMileage={};
+  VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Работает",mileage:0});});
+  let selectedVehicle = VEHICLES[0];
 
-// Публичный просмотр сайта «Мой автопарк»
-// Здесь используются только демонстрационные данные.
-// Реальная база Supabase и GPS не открываются публично.
-
-const demoVehicles = [
-  { number: "СА-01", brand: "HOWO", type: "Самосвал", mileage: "—", status: "Пример" },
-  { number: "СА-02", brand: "HOWO", type: "Самосвал", mileage: "—", status: "Пример" },
-  { number: "СА-03", brand: "HOWO", type: "Самосвал", mileage: "—", status: "Пример" },
-  { number: "СА-04", brand: "HOWO", type: "Самосвал", mileage: "—", status: "Пример" },
-  { number: "СА-05", brand: "HOWO", type: "Самосвал", mileage: "—", status: "Пример" },
-  { number: "СА-06", brand: "HOWO", type: "Самосвал", mileage: "—", status: "Пример" },
-  { number: "СА-07", brand: "HOWO", type: "Самосвал", mileage: "—", status: "Пример" }
-];
-
-const titles = {
-  dashboard: "Обзор",
-  vehicles: "Транспорт",
-  gps: "GPS-мониторинг",
-  fuel: "Топливо",
-  drivers: "Водители",
-  repairs: "Ремонты",
-  trips: "Рейсы",
-  finance: "Финансы",
-  reports: "Отчёты",
-  settings: "Настройки"
-};
-
-function showPage(name) {
-  if (!titles[name]) return;
-
-  document.querySelectorAll(".page").forEach(page => {
-    page.classList.toggle("active", page.id === name);
-  });
-
-  document.querySelectorAll("[data-page]").forEach(button => {
-    button.classList.toggle("active", button.dataset.page === name);
-  });
-
-  const title = document.getElementById("pageTitle");
-  if (title) title.textContent = titles[name];
-
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-function renderVehicles(list) {
-  const vehicleRows = document.getElementById("vehicleRows");
-  const recentRows = document.getElementById("recentRows");
-
-  const rows = list.map(vehicle => `
-    <tr>
-      <td><strong>${vehicle.number}</strong></td>
-      <td>${vehicle.brand}</td>
-      <td>${vehicle.type}</td>
-      <td>${vehicle.mileage}</td>
-      <td>${vehicle.status}</td>
-    </tr>
-  `).join("");
-
-  if (vehicleRows) vehicleRows.innerHTML = rows;
-
-  if (recentRows) {
-    recentRows.innerHTML = list.slice(0, 5).map(vehicle => `
-      <tr>
-        <td><strong>${vehicle.number}</strong></td>
-        <td>${vehicle.brand}</td>
-        <td>${vehicle.type}</td>
-        <td>${vehicle.status}</td>
-      </tr>
-    `).join("");
+  function save(){ localStorage.setItem(KEY,JSON.stringify(db)); renderAll(); }
+  function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
+  function total(list,fn){return list.reduce((s,x)=>s+(Number(fn(x))||0),0);}
+  function vFuel(v){return db.fuel.filter(x=>x.vehicle===v);}
+  function vFines(v,type){return db.fines.filter(x=>x.vehicle===v&&(!type||x.type===type));}
+  function vRepairs(v){return db.repairs.filter(x=>x.vehicle===v);}
+  function vFinance(v,type){return db.finance.filter(x=>x.vehicle===v&&(!type||x.type===type));}
+  function sumFuel(v){return total(vFuel(v),x=>x.amount);}
+  function sumFine(v,type){return total(vFines(v,type),x=>x.amount);}
+  function sumRepair(v){return total(vRepairs(v),x=>x.amount);}
+  function sumFin(v,type){return total(vFinance(v,type),x=>x.amount);}
+  function options(id){$(id).innerHTML=VEHICLES.map(v=>`<option value="${v}">${v}</option>`).join("");}
+  function dateRu(d){if(!d)return "—";const x=new Date(d+"T00:00:00");return isNaN(x) ? d : x.toLocaleDateString("ru-RU");}
+  function cardStat(label,value,note,icon){return `<div class="stat-card"><span class="stat-icon">${icon}</span><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`;}
+  function renderDashboard(){
+    const fuel=total(db.fuel,x=>x.amount), fines=total(db.fines.filter(x=>x.type==="fine"),x=>x.amount), comm=total(db.fines.filter(x=>x.type==="commission"),x=>x.amount);
+    const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount), expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+fuel+fines+comm+total(db.repairs,x=>x.amount);
+    $("dashboardStats").innerHTML=[
+      cardStat("Машин в автопарке",db.vehicles.length,"Самосвалы HOWO","▤"),
+      cardStat("Топливо всего",money(fuel),qty(total(db.fuel,x=>x.quantity))+" л","⛽"),
+      cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
+      cardStat("Финансовый результат",money(income-expenses),"Доходы минус учтённые расходы","↗")
+    ].join("");
+    $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Работает"}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v))}</span></div>`).join("");
+    const recent=[...db.fuel.map(x=>({...x,label:"Топливо"})),...db.fines.map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия"})),...db.finance.map(x=>({...x,label:x.type==="income"?"Доход":"Расход"})),...db.repairs.map(x=>({...x,label:"Ремонт"}))].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6);
+    $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
   }
-}
-
-function startPublicView() {
-  const loginScreen = document.getElementById("loginScreen");
-  const app = document.getElementById("app");
-
-  if (loginScreen) loginScreen.style.display = "none";
-  if (app) app.classList.remove("hidden");
-
-  const name = document.getElementById("userName");
-  const role = document.getElementById("userRole");
-  const logout = document.getElementById("logoutButton");
-
-  if (name) name.textContent = "Мой автопарк";
-  if (role) role.textContent = "Публичный просмотр";
-  if (logout) logout.style.display = "none";
-
-  const email = document.getElementById("settingsEmail");
-  const settingsRole = document.getElementById("settingsRole");
-
-  if (email) email.textContent = "Публичный просмотр";
-  if (settingsRole) settingsRole.textContent = "Без входа";
-
-  const total = document.getElementById("totalVehicles");
-  if (total) total.textContent = demoVehicles.length;
-
-  renderVehicles(demoVehicles);
-
-  const message = document.getElementById("vehicleMessage");
-  if (message) {
-    message.textContent = "Показаны примеры. Реальные данные не подключены.";
+  function renderFleet(){
+    $("vehicleGrid").innerHTML=VEHICLES.map(v=>`<button class="vehicle-card ${selectedVehicle===v?"selected":""}" data-vehicle="${v}"><div class="truck-icon">🚛</div><strong>${v}</strong><small>HOWO · Самосвал</small><div class="card-total">${money(sumFuel(v)+sumFine(v)+sumRepair(v))}</div><small>Учтённые расходы</small></button>`).join("");
+    $("vehicleDetail").innerHTML=`<div class="vehicle-detail-head"><div><div class="eyebrow">КАРТОЧКА МАШИНЫ</div><h3>${selectedVehicle} · HOWO</h3></div><span class="pill">Выбрана</span></div><div class="detail-metrics">
+      <div class="detail-metric"><small>Топливо</small><b>${money(sumFuel(selectedVehicle))}</b></div>
+      <div class="detail-metric"><small>Штрафы</small><b>${money(sumFine(selectedVehicle,"fine"))}</b></div>
+      <div class="detail-metric"><small>Комиссии</small><b>${money(sumFine(selectedVehicle,"commission"))}</b></div>
+      <div class="detail-metric"><small>Ремонты</small><b>${money(sumRepair(selectedVehicle))}</b></div>
+    </div><div class="section-toolbar" style="margin:18px 0 0"><p>Загрузить отчёт именно для ${selectedVehicle}</p><div><button class="btn btn-ghost" id="vehicleFuelGo">Загрузить топливо</button> <button class="btn btn-ghost" id="vehicleFineGo">Загрузить штрафы</button></div></div>`;
+    $("vehicleFuelGo").onclick=()=>{navigate("fuel");$("fuelVehicle").value=selectedVehicle;};
+    $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=selectedVehicle;};
   }
-}
-
-// Переключение страниц в боковом и мобильном меню
-document.querySelectorAll("[data-page]").forEach(button => {
-  button.addEventListener("click", () => {
-    showPage(button.dataset.page);
-  });
-});
-
-// Кнопки быстрого перехода
-document.querySelectorAll("[data-go]").forEach(button => {
-  button.addEventListener("click", () => {
-    showPage(button.dataset.go);
-  });
-});
-
-// Поиск по демонстрационному списку транспорта
-const vehicleSearch = document.getElementById("vehicleSearch");
-
-if (vehicleSearch) {
-  vehicleSearch.addEventListener("input", () => {
-    const query = vehicleSearch.value.trim().toLowerCase();
-
-    const filtered = demoVehicles.filter(vehicle =>
-      vehicle.number.toLowerCase().includes(query) ||
-      vehicle.brand.toLowerCase().includes(query)
-    );
-
-    renderVehicles(filtered);
-  });
-}
-
-// Загрузка Excel/CSV: только предварительный просмотр в браузере
-const pprFile = document.getElementById("pprFile");
-const uploadButton = document.getElementById("pprUploadButton");
-const clearButton = document.getElementById("clearPprButton");
-const pprPreview = document.getElementById("pprPreview");
-const pprMessage = document.getElementById("pprMessage");
-
-if (uploadButton && pprFile) {
-  uploadButton.addEventListener("click", () => {
-    pprFile.click();
-  });
-}
-
-function escapeHtml(value) {
-  return String(value ?? "").replace(/[&<>"']/g, char => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;"
-  })[char]);
-}
-
-if (pprFile) {
-  pprFile.addEventListener("change", async () => {
-    const file = pprFile.files[0];
-    if (!file) return;
-
-    if (!window.XLSX) {
-      if (pprMessage) pprMessage.textContent = "Не удалось загрузить библиотеку Excel. Проверь интернет.";
-      return;
-    }
-
-    try {
-      const buffer = await file.arrayBuffer();
-      const workbook = XLSX.read(buffer, { type: "array" });
-      const sheet = workbook.Sheets[workbook.SheetNames[0]];
-      const rows = XLSX.utils.sheet_to_json(sheet, {
-        header: 1,
-        defval: ""
-      });
-
-      if (!rows.length) {
-        if (pprMessage) pprMessage.textContent = "Файл пустой.";
-        return;
-      }
-
-      const headers = rows[0].map((value, index) =>
-        String(value || `Столбец ${index + 1}`)
-      );
-
-      const dataRows = rows.slice(1).filter(row =>
-        row.some(value => String(value).trim() !== "")
-      );
-
-      const previewRows = dataRows.slice(0, 30);
-
-      if (pprPreview) {
-        pprPreview.innerHTML = `
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>${headers.map(header =>
-                  `<th>${escapeHtml(header)}</th>`
-                ).join("")}</tr>
-              </thead>
-              <tbody>
-                ${previewRows.map(row => `
-                  <tr>${headers.map((_, index) =>
-                    `<td>${escapeHtml(row[index])}</td>`
-                  ).join("")}</tr>
-                `).join("")}
-              </tbody>
-            </table>
-          </div>
-          <p class="muted small">Показано строк: ${previewRows.length} из ${dataRows.length}</p>
-        `;
-      }
-
-      const count = document.getElementById("fuelCount");
-      const rowsCount = document.getElementById("fuelRowsCount");
-
-      if (count) count.textContent = dataRows.length;
-      if (rowsCount) rowsCount.textContent = dataRows.length;
-
-      const litres = document.getElementById("fuelLitres");
-      const amount = document.getElementById("fuelAmount");
-
-      if (litres) litres.textContent = "—";
-      if (amount) amount.textContent = "—";
-
-      const summary = document.getElementById("pprSummary");
-      if (summary) {
-        summary.textContent = `Файл: ${file.name}. Операций: ${dataRows.length}.`;
-      }
-
-      if (pprMessage) {
-        pprMessage.textContent =
-          "Файл открыт для просмотра. В базу данные не записываются.";
-      }
-    } catch (error) {
-      if (pprMessage) {
-        pprMessage.textContent = "Не удалось прочитать файл. Проверь формат.";
-      }
-    }
-  });
-}
-
-if (clearButton) {
-  clearButton.addEventListener("click", () => {
-    if (pprFile) pprFile.value = "";
-    if (pprPreview) pprPreview.innerHTML = "";
-    if (pprMessage) pprMessage.textContent = "";
-
-    const summary = document.getElementById("pprSummary");
-    if (summary) summary.textContent = "";
-
-    ["fuelCount", "fuelRowsCount", "fuelLitres", "fuelAmount"].forEach(id => {
-      const element = document.getElementById(id);
-      if (element) element.textContent = "—";
-    });
-  });
-}
-
-// Запуск сайта без формы входа
-startPublicView();
-showPage("dashboard");
+  function renderTables(){
+    $("fuelTable").innerHTML=db.fuel.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.product||"ДТ")}</td><td>${qty(x.quantity)} л</td><td>${money(x.amount)}</td><td>${esc(x.station||"—")}</td></tr>`).join("")||'<tr><td colspan="6">Пока нет записей</td></tr>';
+    $("fineTable").innerHTML=db.fines.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${x.type==="fine"?"Штраф":"Комиссия"}</td><td>${money(x.amount)}</td><td>${esc(x.description||"—")}</td></tr>`).join("")||'<tr><td colspan="5">Пока нет записей</td></tr>';
+    $("financeTable").innerHTML=db.finance.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${x.type==="income"?"Доход":"Расход"}</td><td>${esc(x.category)}</td><td>${money(x.amount)}</td><td>${esc(x.description||"—")}</td></tr>`).join("")||'<tr><td colspan="6">Пока нет операций</td></tr>';
+    $("repairTable").innerHTML=db.repairs.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.title)}</td><td>${money(x.amount)}</td><td>${esc(x.description||"—")}</td></tr>`).join("")||'<tr><td colspan="5">Пока нет ремонтов</td></tr>';
+    $("driverTable").innerHTML=db.drivers.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.phone||"—")}</td><td>${esc(x.status)}</td><td><button class="text-btn" data-delete-driver="${i}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="5">Водители ещё не добавлены</td></tr>';
+  }
+  function currentMonth(){return new Date().toISOString().slice(0,7);}
+  function monthFuelLiters(vehicle,month){return total(vFuel(vehicle).filter(x=>String(x.date||"").slice(0,7)===month),x=>x.quantity);}
+  function renderFuelControl(){
+    const monthInput=$("fuelControlMonth");
+    if(!monthInput.value) monthInput.value=currentMonth();
+    const month=monthInput.value;
+    $("fuelControlTable").innerHTML=VEHICLES.map(v=>{
+      const liters=monthFuelLiters(v,month), km=Number(db.monthlyMileage[month]?.[v]||0), norm=Number(db.fuelNorms[v]||0);
+      const avg=km>0&&liters>0?liters/km*100:0;
+      let status='<span class="fuel-status neutral">Нет данных</span>';
+      if(km>0&&liters>0&&norm>0){const diff=(avg/norm-1)*100;status=diff>0.5?`<span class="fuel-status warning">Выше нормы на ${qty(diff)}%</span>`:`<span class="fuel-status good">В норме</span>`;}
+      else if(km>0&&liters>0&&!norm)status='<span class="fuel-status neutral">Задайте норму</span>';
+      else if(!liters)status='<span class="fuel-status neutral">Нет заправок</span>';
+      return `<tr><td><b>${v}</b></td><td><input class="compact-input" type="number" min="0" step="0.1" placeholder="Например, 38" data-fuel-norm="${v}" value="${norm||""}"></td><td><input class="compact-input" type="number" min="0" step="1" placeholder="Пробег, км" data-month-mileage="${v}" value="${km||""}"></td><td>${qty(liters)} л</td><td>${avg?qty(avg)+" л / 100 км":"—"}</td><td>${status}</td><td><button class="btn btn-ghost btn-small" data-save-fuel-control="${v}">Сохранить</button></td></tr>`;
+    }).join("");
+  }
+  function saveFuelControl(vehicle){
+    const month=$("fuelControlMonth").value||currentMonth();
+    const normInput=document.querySelector(`[data-fuel-norm="${vehicle}"]`);
+    const kmInput=document.querySelector(`[data-month-mileage="${vehicle}"]`);
+    const norm=Number(normInput?.value||0),km=Number(kmInput?.value||0);
+    if(norm<0||km<0||!Number.isFinite(norm)||!Number.isFinite(km)){toast("Проверьте норму и пробег.");return;}
+    if(norm>0)db.fuelNorms[vehicle]=norm;else delete db.fuelNorms[vehicle];
+    if(!db.monthlyMileage[month])db.monthlyMileage[month]={};
+    if(km>0)db.monthlyMileage[month][vehicle]=km;else delete db.monthlyMileage[month][vehicle];
+    localStorage.setItem(KEY,JSON.stringify(db));
+    renderFuelControl();
+    $("fuelControlMessage").textContent=`Сохранено: ${vehicle}, ${month}.`;
+  }
+  function renderSummaries(){
+    const liters=total(db.fuel,x=>x.quantity),fuel=total(db.fuel,x=>x.amount),fines=total(db.fines.filter(x=>x.type==="fine"),x=>x.amount),comm=total(db.fines.filter(x=>x.type==="commission"),x=>x.amount);
+    $("fuelStats").innerHTML=[cardStat("Всего литров",qty(liters)+" л","По загруженным строкам","⛽"),cardStat("Сумма топлива",money(fuel),"С учётом скидок, если они есть в файле","₽"),cardStat("Количество операций",db.fuel.length,"Импортированные строки","▤")].join("");
+    $("fineStats").innerHTML=[cardStat("Штрафы",money(fines),"Без комиссий","!"),cardStat("Комиссии",money(comm),"Отдельная категория","₽"),cardStat("Всего записей",db.fines.length,"Штрафы + комиссии","▤")].join("");
+    const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount),expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount);
+    $("financeStats").innerHTML=[cardStat("Доходы",money(income),"Внесённые вручную","↗"),cardStat("Расходы",money(expenses),"Без топлива, штрафов и ремонтов","↘"),cardStat("Баланс",money(income-expenses),"Доходы минус расходы","=")].join("");
+    $("gpsVehicleList").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${v}</b><small>GPS не подключён</small></div></div><span class="pill off">Нет данных</span></div>`).join("");
+    renderFuelControl();
+    $("reportTable").innerHTML=VEHICLES.map(v=>{const inc=sumFin(v,"income"),exp=sumFin(v,"expense"),fuelCost=sumFuel(v),fine=sumFine(v,"fine"),commission=sumFine(v,"commission"),repair=sumRepair(v),allExp=exp+fuelCost+fine+commission+repair;return `<tr><td><b>${v}</b></td><td>${qty(total(vFuel(v),x=>x.quantity))}</td><td>${money(fuelCost)}</td><td>${money(fine)}</td><td>${money(commission)}</td><td>${money(repair)}</td><td>${money(inc)}</td><td>${money(allExp)}</td><td class="${inc-allExp>=0?"positive":"negative"}">${money(inc-allExp)}</td></tr>`;}).join("");
+  }
+  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();}
+  function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
+  $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
+  document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const d=e.target.closest("[data-delete-driver]");if(d){db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}});
+  $("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");
+  $("fuelControlMonth").addEventListener("change",renderFuelControl);
+  $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
+  $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин СА-01 — СА-07. Дополнительные карточки можно добавить в следующем обновлении.");
+  function parseNum(x){if(typeof x==="number")return x;let s=String(x??"").replace(/\s/g,"").replace(",",".").replace(/[^\d.-]/g,"");return Number(s)||0;}
+  function parseDateCell(v){if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==="number"&&v>20000&&window.XLSX){const d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`;}const s=String(v??"");let m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);if(m){let y=m[3].length===2?"20"+m[3]:m[3];return `${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;}return "";}
+  async function readRows(file){if(!file)throw new Error("Сначала выберите Excel-файл.");const buf=await file.arrayBuffer();if(file.name.toLowerCase().endsWith(".csv")){const txt=new TextDecoder("utf-8").decode(buf);return txt.split(/\r?\n/).map(line=>line.split(/[;\t,]/));}if(!window.XLSX)throw new Error("Не загрузилась библиотека чтения Excel. Проверьте подключение к интернету и обновите страницу.");const wb=XLSX.read(buf,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});}
+  function fuelRow(row){
+    const ix=row.findIndex(c=>["ДТ","ДТ2","ДИЗЕЛЬНОЕ ТОПЛИВО"].includes(String(c??"").trim().toUpperCase()));if(ix<0)return null;
+    let date="";for(let i=0;i<row.length;i++){date=parseDateCell(row[i]);if(date)break;}if(!date)return null;
+    const q=parseNum(row[ix+1]),unit=parseNum(row[ix+2]),before=parseNum(row[ix+4]),discount=parseNum(row[ix+5]),after=parseNum(row[ix+6]);
+    let amount=after;if(amount<=0&&before>0)amount=before+discount;
+    if(q<=0||amount<=0)return null;
+    const station=row.slice(ix+7).map(c=>String(c??"").trim()).filter(Boolean).join(" ");
+    return {id:crypto.randomUUID(),vehicle:$("fuelVehicle").value,type:"fuel",date,product:String(row[ix]).trim(),quantity:q,unitPrice:unit,amount:Math.round(amount*100)/100,station,description:station};
+  }
+  function fineRow(row){
+    const joined=row.map(c=>String(c??"")).join(" ").toLowerCase();
+    if(!joined.trim())return null;
+    const dateCell=row.find(c=>parseDateCell(c));const date=parseDateCell(dateCell);if(!date)return null;
+    const isCommission=/комисс|комиссия/.test(joined),isFine=/штраф/.test(joined);if(!isCommission&&!isFine)return null;
+    // In the supplied PPR layout, transaction value is usually in the last monetary column;
+    // avoid using bracketed service codes and dates as amounts.
+    const nums=row.map(parseNum).filter(n=>n>0);
+    if(!nums.length)return null;
+    let amount=nums[nums.length-1];
+    // When row ends with a textual description/code, choose the last plausible amount before it.
+    if(amount>10000000)amount=nums[nums.length-2]||0;
+    if(amount<=0)return null;
+    const desc=row.map(c=>String(c??"").trim()).filter(Boolean).filter(s=>!parseDateCell(s)).join(" · ");
+    return {id:crypto.randomUUID(),vehicle:$("fineVehicle").value,type:isCommission?"commission":"fine",date,amount:Math.round(amount*100)/100,description:desc.slice(0,240)};
+  }
+  function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
+  $("importFuel").onclick=async()=>{const msg=$("fuelImportMessage");msg.className="message";msg.textContent="Читаю файл…";try{const rows=await readRows($("fuelFile").files[0]);const parsed=rows.map(fuelRow).filter(Boolean);let added=0;for(const x of parsed)if(!duplicate(db.fuel,x)){db.fuel.push(x);added++;}save();msg.textContent=`Найдено строк: ${parsed.length}. Добавлено: ${added}. Пропущено дублей: ${parsed.length-added}. Машина: ${$("fuelVehicle").value}.`;if(!parsed.length){msg.className="message error";msg.textContent="Не нашёл строк с ДТ/ДТ2. Возможно, в файле другая структура или название топлива.";}}catch(e){msg.className="message error";msg.textContent=e.message;}};
+  $("importFines").onclick=async()=>{const msg=$("fineImportMessage");msg.className="message";msg.textContent="Читаю файл…";try{const rows=await readRows($("fineFile").files[0]);const parsed=rows.map(fineRow).filter(Boolean);let added=0;for(const x of parsed)if(!duplicate(db.fines,x)){db.fines.push(x);added++;}save();msg.textContent=`Найдено строк со штрафами/комиссиями: ${parsed.length}. Добавлено: ${added}. Дубли пропущены. Машина: ${$("fineVehicle").value}. Проверьте суммы в таблице.`;if(!parsed.length){msg.className="message error";msg.textContent="Не удалось распознать строки штрафов. Для точной настройки нужен исходный Excel-файл или снимок заголовков и нескольких строк."}}catch(e){msg.className="message error";msg.textContent=e.message;}};
+  $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value);if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle:$("manualFineVehicle").value,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:$("manualFineDescription").value});save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена.");};
+  $("addFinance").onclick=()=>{const amount=parseNum($("financeAmount").value),category=$("financeCategory").value.trim();if(amount<=0||!category){toast("Заполните категорию и сумму.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:$("financeVehicle").value,type:$("financeType").value,category,amount,date:$("financeDate").value||todayISO(),description:$("financeDescription").value});save();$("financeAmount").value="";$("financeCategory").value="";$("financeDescription").value="";toast("Финансовая операция сохранена.");};
+  $("addDriver").onclick=()=>{const name=$("driverName").value.trim();if(!name){toast("Введите ФИО водителя.");return;}db.drivers.push({name,vehicle:$("driverVehicle").value,phone:$("driverPhone").value,status:$("driverStatus").value});save();$("driverName").value="";$("driverPhone").value="";toast("Водитель добавлен.");};
+  $("addRepair").onclick=()=>{const title=$("repairTitle").value.trim(),amount=parseNum($("repairAmount").value);if(!title){toast("Укажите вид работ.");return;}db.repairs.push({vehicle:$("repairVehicle").value,date:$("repairDate").value||todayISO(),title,amount,description:$("repairDescription").value});save();$("repairTitle").value="";$("repairAmount").value="";$("repairDescription").value="";toast("Ремонт добавлен.");};
+  function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
+  function exportRows(type){let rows=[];if(type==="fuel"){rows=[["Дата","Машина","Топливо","Литры","Цена за литр","Сумма","АЗС"],...db.fuel.map(x=>[x.date,x.vehicle,x.product,x.quantity,x.unitPrice,x.amount,x.station])];}else if(type==="fines"){rows=[["Дата","Машина","Тип","Сумма","Описание"],...db.fines.map(x=>[x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.amount,x.description])];}else if(type==="finance"){rows=[["Дата","Машина","Тип","Категория","Сумма","Комментарий"],...db.finance.map(x=>[x.date,x.vehicle,x.type,x.category,x.amount,x.description])];}else if(type==="repairs"){rows=[["Дата","Машина","Работы","Стоимость","Комментарий"],...db.repairs.map(x=>[x.date,x.vehicle,x.title,x.amount,x.description])];}downloadCSV(type+".csv",rows);}
+  document.querySelectorAll("[data-export]").forEach(b=>b.onclick=()=>exportRows(b.dataset.export));
+  $("exportAll").onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="moy-avtopark-backup.json";a.click();URL.revokeObjectURL(a.href);};
+  $("exportReport").onclick=()=>{const rows=[["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"],...VEHICLES.map(v=>{const income=sumFin(v,"income"),expenses=sumFin(v,"expense")+sumFuel(v)+sumFine(v)+sumRepair(v);return [v,total(vFuel(v),x=>x.quantity),sumFuel(v),sumFine(v,"fine"),sumFine(v,"commission"),sumRepair(v),income,expenses,income-expenses];})];downloadCSV("otchet-avtopark.csv",rows);};
+  // Selectors and defaults
+  ["fuelVehicle","fineVehicle","manualFineVehicle","financeVehicle","driverVehicle","repairVehicle"].forEach(options);
+  $("fuelVehicle").value=selectedVehicle;$("fineVehicle").value=selectedVehicle;$("manualFineVehicle").value=selectedVehicle;
+  ["manualFineDate","financeDate","repairDate"].forEach(id=>$(id).value=todayISO());
+  $("today").textContent=new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
+  $("footerYear").textContent=new Date().getFullYear();
+  renderAll();
+})();

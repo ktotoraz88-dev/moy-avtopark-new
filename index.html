@@ -1,554 +1,137 @@
-
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0b1422">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#101827">
   <title>Мой автопарк</title>
-
-  <link rel="stylesheet" href="./style.css">
-
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
-  <script src="./script.js" defer></script>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
-
 <body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-mark">А</div><div><b>МОЙ АВТОПАРК</b><small>Управление транспортом</small></div></div>
+      <nav id="navigation">
+        <button class="nav-link active" data-page="dashboard"><span>⌂</span> Главная</button>
+        <button class="nav-link" data-page="fleet"><span>▤</span> Автопарк</button>
+        <button class="nav-link" data-page="fuel"><span>⛽</span> Топливо</button>
+        <button class="nav-link" data-page="fines"><span>₽</span> Штрафы и комиссии</button>
+        <button class="nav-link" data-page="finance"><span>▥</span> Финансы</button>
+        <button class="nav-link" data-page="drivers"><span>♙</span> Водители</button>
+        <button class="nav-link" data-page="repairs"><span>⚙</span> Ремонты</button>
+        <button class="nav-link" data-page="gps"><span>⌖</span> GPS-мониторинг</button>
+        <button class="nav-link" data-page="reports"><span>▧</span> Отчёты</button>
+      </nav>
+      <div class="sidebar-bottom"><span class="status-dot"></span> Локальная версия <small>Данные хранятся в этом браузере</small></div>
+    </aside>
 
-<!-- Публичная демонстрационная версия -->
-<section class="login-screen" id="loginScreen">
-  <div class="login-card">
-    <div class="brand-icon">А</div>
-    <h1>Мой автопарк</h1>
-    <p>Публичная демонстрационная версия</p>
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="menuToggle" aria-label="Открыть меню">☰</button>
+        <div><div class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1 id="pageTitle">Главная</h1></div>
+        <div class="top-actions"><span class="today" id="today"></span><button class="btn btn-ghost" id="exportAll">Экспорт данных</button></div>
+      </header>
+
+      <section class="page active" id="page-dashboard">
+        <div class="welcome"><div><div class="eyebrow light">ОБЗОР АВТОПАРКА</div><h2>Рабочая панель</h2><p>Основные показатели по вашим семи самосвалам.</p></div><div class="welcome-icon">▥</div></div>
+        <div class="stats-grid" id="dashboardStats"></div>
+        <div class="content-grid">
+          <div class="panel"><div class="panel-head"><div><h3>Состояние машин</h3><p>СА-01 — СА-07</p></div><button class="text-btn" data-goto="fleet">Весь автопарк →</button></div><div id="dashboardFleet" class="mini-fleet"></div></div>
+          <div class="panel"><div class="panel-head"><div><h3>Последние операции</h3><p>Недавно добавленные записи</p></div></div><div id="recentOperations" class="recent-list"></div></div>
+        </div>
+        <div class="notice"><b>Важно:</b> пока сайт работает локально в браузере. Чтобы данные автоматически совпадали на компьютере и телефоне, потребуется подключить защищённый сервер/базу. GPS пока не подключён к АО «ГЛОНАСС» — здесь нельзя показывать выдуманные координаты.</div>
+      </section>
+
+      <section class="page" id="page-fleet">
+        <div class="section-toolbar"><div><h2>Ваш автопарк</h2><p>Выберите машину, чтобы посмотреть её операции и загрузить отчёты.</p></div><button class="btn btn-primary" id="addVehicle">+ Добавить машину</button></div>
+        <div class="vehicle-grid" id="vehicleGrid"></div>
+        <div class="panel vehicle-detail" id="vehicleDetail"><div class="empty-state">Выберите машину в списке выше.</div></div>
+      </section>
+
+      <section class="page" id="page-fuel">
+        <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для выбранной машины.</p></div></div>
+        <div class="panel import-panel">
+          <div class="form-grid">
+            <label>Машина<select id="fuelVehicle"></select></label>
+            <label>Файл отчёта ППР<input type="file" id="fuelFile" accept=".xlsx,.xls,.csv"></label>
+          </div>
+          <div class="help">В отчёте распознаются строки ДТ / ДТ2, дата, литры, цена, скидка, сумма после скидки и АЗС. Перед импортом проверьте выбранную машину.</div>
+          <button class="btn btn-primary" id="importFuel">Загрузить топливо</button>
+          <div id="fuelImportMessage" class="message"></div>
+        </div>
+        <div class="stats-grid compact" id="fuelStats"></div>
+        <div class="panel"><div class="panel-head"><div><h3>Операции по топливу</h3><p>Записи из загруженных отчётов</p></div><button class="btn btn-ghost" data-export="fuel">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Топливо</th><th>Литры</th><th>Сумма</th><th>АЗС</th></tr></thead><tbody id="fuelTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-fines">
+        <div class="section-toolbar"><div><h2>Штрафы и комиссии</h2><p>Штрафы и комиссии учитываются отдельно.</p></div></div>
+        <div class="panel import-panel">
+          <div class="form-grid">
+            <label>Машина<select id="fineVehicle"></select></label>
+            <label>Файл отчёта<input type="file" id="fineFile" accept=".xlsx,.xls,.csv"></label>
+          </div>
+          <div class="help">Автоматический разбор зависит от структуры Excel. После загрузки проверьте суммы; если колонки в файле отличаются, пришлите сам файл или снимок таблицы без личных данных.</div>
+          <button class="btn btn-primary" id="importFines">Загрузить штрафы и комиссии</button>
+          <div id="fineImportMessage" class="message"></div>
+        </div>
+        <div class="stats-grid compact" id="fineStats"></div>
+        <div class="panel"><div class="panel-head"><div><h3>Записи</h3><p>Штрафы и комиссии по машинам</p></div><button class="btn btn-ghost" data-export="fines">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Тип</th><th>Сумма</th><th>Описание</th></tr></thead><tbody id="fineTable"></tbody></table></div></div>
+        <div class="panel manual-panel"><h3>Добавить запись вручную</h3><div class="form-grid">
+          <label>Машина<select id="manualFineVehicle"></select></label>
+          <label>Дата<input type="date" id="manualFineDate"></label>
+          <label>Тип<select id="manualFineType"><option value="fine">Штраф</option><option value="commission">Комиссия</option></select></label>
+          <label>Сумма, ₽<input type="number" min="0" step="0.01" id="manualFineAmount"></label>
+          <label class="wide">Описание<input id="manualFineDescription" placeholder="Например, комиссия за оплату штрафа"></label>
+        </div><button class="btn btn-primary" id="addFine">Добавить запись</button></div>
+      </section>
+
+      <section class="page" id="page-finance">
+        <div class="section-toolbar"><div><h2>Финансы</h2><p>Доходы, расходы и финансовый результат по каждой машине.</p></div></div>
+        <div class="stats-grid compact" id="financeStats"></div>
+        <div class="panel manual-panel"><h3>Добавить финансовую операцию</h3><div class="form-grid">
+          <label>Машина<select id="financeVehicle"></select></label>
+          <label>Тип<select id="financeType"><option value="expense">Расход</option><option value="income">Доход</option></select></label>
+          <label>Категория<input id="financeCategory" placeholder="Например, перевозка, ремонт"></label>
+          <label>Сумма, ₽<input type="number" id="financeAmount" min="0" step="0.01"></label>
+          <label>Дата<input type="date" id="financeDate"></label>
+          <label>Комментарий<input id="financeDescription" placeholder="Необязательно"></label>
+        </div><button class="btn btn-primary" id="addFinance">Сохранить операцию</button></div>
+        <div class="panel"><div class="panel-head"><div><h3>Финансовые операции</h3></div><button class="btn btn-ghost" data-export="finance">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Тип</th><th>Категория</th><th>Сумма</th><th>Комментарий</th></tr></thead><tbody id="financeTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-drivers">
+        <div class="section-toolbar"><div><h2>Водители</h2><p>Справочник водителей автопарка.</p></div></div>
+        <div class="panel manual-panel"><h3>Добавить водителя</h3><div class="form-grid"><label>ФИО<input id="driverName"></label><label>Машина<select id="driverVehicle"></select></label><label>Телефон<input id="driverPhone" type="tel" placeholder="Необязательно"></label><label>Статус<select id="driverStatus"><option>Работает</option><option>В отпуске</option><option>Не работает</option></select></label></div><button class="btn btn-primary" id="addDriver">Добавить водителя</button></div>
+        <div class="panel"><div class="panel-head"><h3>Список водителей</h3></div><div class="table-wrap"><table><thead><tr><th>ФИО</th><th>Машина</th><th>Телефон</th><th>Статус</th><th></th></tr></thead><tbody id="driverTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-repairs">
+        <div class="section-toolbar"><div><h2>Ремонты и обслуживание</h2><p>История технического обслуживания и затрат.</p></div></div>
+        <div class="panel manual-panel"><h3>Добавить ремонт</h3><div class="form-grid"><label>Машина<select id="repairVehicle"></select></label><label>Дата<input id="repairDate" type="date"></label><label>Вид работ<input id="repairTitle" placeholder="Например, замена масла"></label><label>Стоимость, ₽<input id="repairAmount" type="number" min="0" step="0.01"></label><label class="wide">Комментарий<input id="repairDescription"></label></div><button class="btn btn-primary" id="addRepair">Добавить ремонт</button></div>
+        <div class="panel"><div class="panel-head"><h3>История ремонтов</h3><button class="btn btn-ghost" data-export="repairs">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Работы</th><th>Стоимость</th><th>Комментарий</th></tr></thead><tbody id="repairTable"></tbody></table></div></div>
+      </section>
+
+      <section class="page" id="page-gps">
+        <div class="section-toolbar"><div><h2>GPS-мониторинг</h2><p>Подготовлен раздел для подключения системы АО «ГЛОНАСС».</p></div></div>
+        <div class="gps-placeholder"><div class="gps-symbol">⌖</div><h3>GPS пока не подключён</h3><p>Чтобы отображать реальные координаты и движение машин, нужен официальный API или другой разрешённый способ передачи данных из кабинета АО «ГЛОНАСС» на сервер сайта.</p><p>После подключения здесь появятся карта, время последнего сигнала и статус связи каждой машины. Если трекер не на связи, будет показано последнее известное местоположение.</p></div>
+        <div class="panel fuel-control-panel">
+          <div class="panel-head"><div><h3>Контроль расхода топлива</h3><p>Задайте норму для каждой машины и пробег за месяц.</p></div><label class="month-label">Месяц<input type="month" id="fuelControlMonth"></label></div>
+          <div class="help">Пока GPS не подключён, пробег вводится вручную. После подключения GPS его можно будет получать автоматически. Средний расход считается по заправленному топливу за выбранный месяц и введённому пробегу — это ориентировочная оценка, а не точный датчик сжигания топлива.</div>
+          <div class="table-wrap"><table class="fuel-control-table"><thead><tr><th>Машина</th><th>Норма, л / 100 км</th><th>Пробег за месяц, км</th><th>Заправлено, л</th><th>Расчётный расход</th><th>Оценка</th><th></th></tr></thead><tbody id="fuelControlTable"></tbody></table></div>
+          <div id="fuelControlMessage" class="message"></div>
+        </div>
+        <div class="panel"><h3>Список машин</h3><div id="gpsVehicleList" class="mini-fleet"></div></div>
+      </section>
+
+      <section class="page" id="page-reports">
+        <div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по каждой машине.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div>
+        <div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div>
+      </section>
+      <footer>Мой автопарк · Локальная версия · <span id="footerYear"></span></footer>
+    </main>
   </div>
-</section>
-
-<div class="app hidden" id="app">
-
-  <!-- БОКОВОЕ МЕНЮ -->
-  <aside class="sidebar">
-
-    <div class="brand">
-      <div class="brand-icon">А</div>
-      <div>
-        <strong>МОЙ АВТОПАРК</strong>
-        <small>FLEET MANAGEMENT</small>
-      </div>
-    </div>
-
-    <div class="nav-label">ГЛАВНОЕ МЕНЮ</div>
-
-    <nav class="nav" id="sideNav">
-      <button class="active" data-page="dashboard">▦ Обзор</button>
-      <button data-page="vehicles">🚛 Транспорт</button>
-      <button data-page="gps">◎ GPS-мониторинг</button>
-      <button data-page="fuel">⛽ Топливо</button>
-      <button data-page="drivers">♙ Водители</button>
-      <button data-page="repairs">⚙ Ремонты</button>
-      <button data-page="trips">⇄ Рейсы</button>
-      <button data-page="finance">₽ Финансы</button>
-      <button data-page="reports">▤ Отчёты</button>
-      <button data-page="settings">⚙ Настройки</button>
-    </nav>
-
-    <div class="sidebar-footer">
-      Система управления автопарком
-    </div>
-
-  </aside>
-
-  <!-- ОСНОВНАЯ ЧАСТЬ -->
-  <main class="main">
-
-    <header class="topbar">
-      <div>
-        <div class="crumb">УПРАВЛЕНИЕ / АВТОПАРК</div>
-        <h1 id="pageTitle">Обзор</h1>
-      </div>
-
-      <div class="user">
-        <div class="avatar">А</div>
-        <div>
-          <span id="userName">Мой автопарк</span>
-          <small id="userRole">Публичный просмотр</small>
-        </div>
-        <button class="btn secondary" id="logoutButton" style="display:none">
-          Выйти
-        </button>
-      </div>
-    </header>
-
-    <div class="content">
-
-      <!-- ОБЗОР -->
-      <section class="page active" id="dashboard">
-
-        <div class="welcome">
-          <div class="muted small">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
-          <h2>Мой автопарк</h2>
-          <p>Контроль транспорта, топлива, ремонтов и финансов.</p>
-          <button class="btn primary" data-go="vehicles">
-            Открыть транспорт
-          </button>
-        </div>
-
-        <div class="stats">
-
-          <div class="stat">
-            <div class="stat-label">Транспорт</div>
-            <div class="stat-value" id="totalVehicles">7</div>
-            <div class="stat-note">Машины в примере</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">На линии</div>
-            <div class="stat-value">—</div>
-            <div class="stat-note">Нет фактических данных</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">Требуют внимания</div>
-            <div class="stat-value">—</div>
-            <div class="stat-note">Нет фактических данных</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">GPS</div>
-            <div class="stat-value">—</div>
-            <div class="stat-note">Ожидает подключения</div>
-          </div>
-
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <h3>Последний транспорт</h3>
-          </div>
-
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Номер</th>
-                  <th>Марка</th>
-                  <th>Тип</th>
-                  <th>Статус</th>
-                </tr>
-              </thead>
-              <tbody id="recentRows"></tbody>
-            </table>
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ТРАНСПОРТ -->
-      <section class="page" id="vehicles">
-
-        <div class="heading">
-          <div>
-            <h2>Транспортные средства</h2>
-            <p>Реестр автопарка</p>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <h3>Реестр транспорта</h3>
-            <input
-              class="search"
-              id="vehicleSearch"
-              placeholder="Поиск по номеру">
-          </div>
-
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Номер</th>
-                  <th>Марка</th>
-                  <th>Тип</th>
-                  <th>Пробег</th>
-                  <th>Статус</th>
-                </tr>
-              </thead>
-              <tbody id="vehicleRows"></tbody>
-            </table>
-          </div>
-
-          <div id="vehicleMessage" class="message"></div>
-        </div>
-
-      </section>
-
-      <!-- GPS -->
-      <section class="page" id="gps">
-
-        <div class="heading">
-          <div>
-            <h2>GPS-мониторинг</h2>
-            <p>Местоположение транспорта</p>
-          </div>
-        </div>
-
-        <div class="notice">
-          GPS ещё не подключён. Для автоматических координат потребуется
-          интеграция с АО «ГЛОНАСС».
-        </div>
-
-        <div class="panel empty">
-          Карта появится после подключения GPS.
-        </div>
-
-      </section>
-
-      <!-- ТОПЛИВО -->
-      <section class="page" id="fuel">
-
-        <div class="heading">
-          <div>
-            <h2>Топливо</h2>
-            <p>Отчёты топливных карт ППР</p>
-          </div>
-        </div>
-
-        <div class="stats">
-
-          <div class="stat">
-            <div class="stat-label">Операции в файле</div>
-            <div class="stat-value" id="fuelCount">—</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">Литры нетто</div>
-            <div class="stat-value" id="fuelLitres">—</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">Сумма</div>
-            <div class="stat-value" id="fuelAmount">—</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">Строки отчёта</div>
-            <div class="stat-value" id="fuelRowsCount">—</div>
-          </div>
-
-        </div>
-
-        <div class="panel">
-
-          <div class="panel-head">
-            <h3>Загрузка отчёта ППР</h3>
-            <span class="muted small">Excel / CSV</span>
-          </div>
-
-          <p class="muted">
-            Выбери выгрузку из кабинета ППР.
-            Сначала покажем предварительный просмотр.
-            Данные пока не записываются в базу.
-          </p>
-
-          <input id="pprFile" type="file" accept=".xlsx,.xls,.csv" hidden>
-
-          <button class="btn primary" id="pprUploadButton">
-            ⬆ Загрузить ГСМ
-          </button>
-
-          <button class="btn secondary" id="clearPprButton">
-            Очистить просмотр
-          </button>
-
-          <div id="pprMessage" class="message"></div>
-          <div id="pprSummary" class="info-grid"></div>
-          <div id="pprPreview" class="preview"></div>
-
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <h3>История загрузок</h3>
-          </div>
-          <div class="empty">
-            История появится после подключения сохранения операций.
-          </div>
-        </div>
-
-      </section>
-
-      <!-- ВОДИТЕЛИ -->
-      <section class="page" id="drivers">
-
-        <div class="heading">
-          <div>
-            <h2>Водители</h2>
-            <p>Справочник водителей</p>
-          </div>
-        </div>
-
-        <div class="panel empty">
-          Раздел будет подключён к защищённой базе данных.
-        </div>
-
-      </section>
-
-      <!-- РЕМОНТЫ -->
-      <section class="page" id="repairs">
-
-        <div class="heading">
-          <div>
-            <h2>Ремонты</h2>
-            <p>Техническое обслуживание</p>
-          </div>
-        </div>
-
-        <div class="panel empty">
-          Здесь появятся история ремонтов, расходы и плановое ТО.
-        </div>
-
-      </section>
-
-      <!-- РЕЙСЫ -->
-      <section class="page" id="trips">
-
-        <div class="heading">
-          <div>
-            <h2>Рейсы</h2>
-            <p>Маршруты и поездки</p>
-          </div>
-        </div>
-
-        <div class="panel empty">
-          Здесь появятся маршруты, пробег и прибыльность рейсов.
-        </div>
-
-      </section>
-
-      <!-- ФИНАНСЫ -->
-      <section class="page" id="finance">
-
-        <div class="heading">
-          <div>
-            <h2>Финансы</h2>
-            <p>Доходы и расходы автопарка</p>
-          </div>
-        </div>
-
-        <div class="stats">
-
-          <div class="stat">
-            <div class="stat-label">Доходы</div>
-            <div class="stat-value" id="financeIncome">—</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">Расходы</div>
-            <div class="stat-value" id="financeExpense">—</div>
-          </div>
-
-          <div class="stat">
-            <div class="stat-label">Прибыль</div>
-            <div class="stat-value" id="financeProfit">—</div>
-          </div>
-
-        </div>
-
-        <div class="panel">
-
-          <h3>Добавить операцию</h3>
-
-          <p class="notice">
-            Форма подготовлена. Сохранение реальных финансовых данных
-            будет доступно только после настройки защищённого входа.
-          </p>
-
-          <div class="info-grid">
-
-            <div class="info-item">
-              <label for="financeVehicle">Самосвал</label>
-              <select id="financeVehicle" class="field">
-                <option value="СА-01">СА-01</option>
-                <option value="СА-02">СА-02</option>
-                <option value="СА-03">СА-03</option>
-                <option value="СА-04">СА-04</option>
-                <option value="СА-05">СА-05</option>
-                <option value="СА-06">СА-06</option>
-                <option value="СА-07">СА-07</option>
-              </select>
-            </div>
-
-            <div class="info-item">
-              <label for="financeType">Тип операции</label>
-              <select id="financeType" class="field">
-                <option value="income">Доход</option>
-                <option value="expense">Расход</option>
-              </select>
-            </div>
-
-            <div class="info-item">
-              <label for="financeCategory">Категория</label>
-              <input
-                id="financeCategory"
-                class="field"
-                placeholder="Например, перевозка">
-            </div>
-
-            <div class="info-item">
-              <label for="financeAmount">Сумма</label>
-              <input
-                id="financeAmount"
-                class="field"
-                type="number"
-                min="0"
-                step="0.01"
-                placeholder="0">
-            </div>
-
-            <div class="info-item">
-              <label for="financeDate">Дата</label>
-              <input
-                id="financeDate"
-                class="field"
-                type="date">
-            </div>
-
-            <div class="info-item">
-              <label for="financeDescription">Описание</label>
-              <input
-                id="financeDescription"
-                class="field"
-                placeholder="Комментарий">
-            </div>
-
-          </div>
-
-          <button class="btn primary" id="saveFinanceButton" disabled>
-            Сохранить операцию
-          </button>
-
-          <div id="financeMessage" class="message">
-            Сохранение будет включено после настройки защищённого доступа.
-          </div>
-
-        </div>
-
-        <div class="panel">
-
-          <div class="panel-head">
-            <h3>Финансовые операции</h3>
-          </div>
-
-          <div class="table-scroll">
-            <table>
-              <thead>
-                <tr>
-                  <th>Дата</th>
-                  <th>Самосвал</th>
-                  <th>Операция</th>
-                  <th>Категория</th>
-                  <th>Сумма</th>
-                </tr>
-              </thead>
-
-              <tbody id="financeRows">
-                <tr>
-                  <td colspan="5">Операций пока нет</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-        </div>
-
-      </section>
-
-      <!-- ОТЧЁТЫ -->
-      <section class="page" id="reports">
-
-        <div class="heading">
-          <div>
-            <h2>Отчёты</h2>
-            <p>Сводные показатели автопарка</p>
-          </div>
-        </div>
-
-        <div class="panel empty">
-          Отчёты появятся после подключения фактических данных.
-        </div>
-
-      </section>
-
-      <!-- НАСТРОЙКИ -->
-      <section class="page" id="settings">
-
-        <div class="heading">
-          <div>
-            <h2>Настройки</h2>
-            <p>Параметры системы</p>
-          </div>
-        </div>
-
-        <div class="panel">
-
-          <div class="info-grid">
-
-            <div class="info-item">
-              <span>Режим</span>
-              <strong>Публичный просмотр</strong>
-            </div>
-
-            <div class="info-item">
-              <span>Данные</span>
-              <strong>Демонстрационные</strong>
-            </div>
-
-            <div class="info-item">
-              <span>База данных</span>
-              <strong>Supabase — защищённая</strong>
-            </div>
-
-            <div class="info-item">
-              <span>Топливные карты</span>
-              <strong>Предварительный просмотр Excel</strong>
-            </div>
-
-          </div>
-
-          <div id="settingsEmail" hidden>Публичный просмотр</div>
-          <div id="settingsRole" hidden>Без входа</div>
-
-        </div>
-
-      </section>
-
-    </div>
-  </main>
-</div>
-
-<!-- МОБИЛЬНОЕ МЕНЮ -->
-<nav class="mobile-nav" id="mobileNav">
-  <button class="active" data-page="dashboard">
-    <span>▦</span>Обзор
-  </button>
-
-  <button data-page="vehicles">
-    <span>🚛</span>Транспорт
-  </button>
-
-  <button data-page="gps">
-    <span>◎</span>GPS
-  </button>
-
-  <button data-page="fuel">
-    <span>⛽</span>Топливо
-  </button>
-
-  <button data-page="reports">
-    <span>▤</span>Отчёты
-  </button>
-</nav>
-
+  <div class="toast" id="toast"></div>
+  <script src="script.js"></script>
 </body>
 </html>
