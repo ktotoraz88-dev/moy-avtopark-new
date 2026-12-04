@@ -7,8 +7,23 @@
   <title>Мой автопарк</title>
   <link rel="stylesheet" href="style.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
+  <div id="cloudAuth" class="cloud-auth">
+    <div class="cloud-auth-card">
+      <h2>Синхронизация автопарка</h2>
+      <p>Войди или создай аккаунт, чтобы данные сохранялись в облаке и совпадали на компьютере и телефоне.</p>
+      <label>Email<input id="cloudEmail" type="email" autocomplete="email" placeholder="name@example.com"></label>
+      <label>Пароль<input id="cloudPassword" type="password" autocomplete="current-password" placeholder="Не менее 6 символов"></label>
+      <div class="cloud-auth-actions">
+        <button id="cloudSignIn" class="btn btn-primary">Войти</button>
+        <button id="cloudSignUp" class="btn btn-ghost">Создать аккаунт</button>
+      </div>
+      <div id="cloudAuthMessage" class="message"></div>
+      <small>Пароль вводится только здесь, в Supabase. Не отправляй его в чат.</small>
+    </div>
+  </div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand"><div class="brand-mark">А</div><div><b>МОЙ АВТОПАРК</b><small>Управление транспортом</small></div></div>
@@ -23,7 +38,7 @@
         <button class="nav-link" data-page="gps"><span>⌖</span> GPS-мониторинг</button>
         <button class="nav-link" data-page="reports"><span>▧</span> Отчёты</button>
       </nav>
-      <div class="sidebar-bottom"><span class="status-dot"></span> Локальная версия <small>Данные хранятся в этом браузере</small></div>
+      <div class="sidebar-bottom"><span class="status-dot"></span> Облачная синхронизация <small id="cloudStatus">Не выполнен вход</small><button id="cloudSignOut" class="text-btn" style="display:none">Выйти</button></div>
     </aside>
 
     <main class="main">
