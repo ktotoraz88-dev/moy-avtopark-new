@@ -112,13 +112,24 @@
   function parseDateCell(v){if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==="number"&&v>20000&&window.XLSX){const d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`;}const s=String(v??"");let m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);if(m){let y=m[3].length===2?"20"+m[3]:m[3];return `${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;}return "";}
   async function readRows(file){if(!file)throw new Error("Сначала выберите Excel-файл.");const buf=await file.arrayBuffer();if(file.name.toLowerCase().endsWith(".csv")){const txt=new TextDecoder("utf-8").decode(buf);return txt.split(/\r?\n/).map(line=>line.split(/[;\t,]/));}if(!window.XLSX)throw new Error("Не загрузилась библиотека чтения Excel. Проверьте подключение к интернету и обновите страницу.");const wb=XLSX.read(buf,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});}
   function fuelRow(row){
-    const ix=row.findIndex(c=>["ДТ","ДТ2","ДИЗЕЛЬНОЕ ТОПЛИВО"].includes(String(c??"").trim().toUpperCase()));if(ix<0)return null;
-    let date="";for(let i=0;i<row.length;i++){date=parseDateCell(row[i]);if(date)break;}if(!date)return null;
-    const q=parseNum(row[ix+1]),unit=parseNum(row[ix+2]),before=parseNum(row[ix+4]),discount=parseNum(row[ix+5]),after=parseNum(row[ix+6]);
-    let amount=after;if(amount<=0&&before>0)amount=before+discount;
+    // Формат отчёта ППР: A — дата, C — топливо, E — литры,
+    // F — цена, G — цена со скидкой, I — сумма без скидки,
+    // M — скидка (обычно отрицательная), O — сумма со скидкой, S — АЗС.
+    const productIndex=row.findIndex(c=>["ДТ","ДТ2","ДИЗЕЛЬНОЕ ТОПЛИВО"].includes(String(c??"").trim().toUpperCase()));
+    if(productIndex<0)return null;
+    const date=parseDateCell(row[0])||row.map(parseDateCell).find(Boolean)||"";
+    if(!date)return null;
+    const q=parseNum(row[4]);
+    const unit=parseNum(row[6])||parseNum(row[5]);
+    let amount=parseNum(row[14]);
+    if(amount<=0){
+      const gross=parseNum(row[8]);
+      const discount=parseNum(row[12]);
+      amount=gross>0?gross+discount:0;
+    }
     if(q<=0||amount<=0)return null;
-    const station=row.slice(ix+7).map(c=>String(c??"").trim()).filter(Boolean).join(" ");
-    return {id:crypto.randomUUID(),vehicle:$("fuelVehicle").value,type:"fuel",date,product:String(row[ix]).trim(),quantity:q,unitPrice:unit,amount:Math.round(amount*100)/100,station,description:station};
+    const station=String(row[18]??row.slice(18).find(c=>String(c??"").trim())??"").trim();
+    return {id:crypto.randomUUID(),vehicle:$("fuelVehicle").value,type:"fuel",date,product:String(row[productIndex]).trim(),quantity:q,unitPrice:unit,amount:Math.round(amount*100)/100,station,description:station};
   }
   function fineRow(row){
     const joined=row.map(c=>String(c??"")).join(" ").toLowerCase();
