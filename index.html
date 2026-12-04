@@ -1,295 +1,164 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#0b1422">
-<title>Мой автопарк</title>
-<style>
-:root {
-  --bg:#0b1422; --side:#101c2d; --surface:#142238;
-  --surface2:#192a42; --border:#263952;
-  --text:#edf3fb; --muted:#91a2b9;
-  --blue:#4b91f1; --green:#32c797; --amber:#eab363;
-}
-* {box-sizing:border-box}
-body {margin:0;background:var(--bg);color:var(--text);font:14px Arial,sans-serif}
-button,input {font:inherit}
-button {cursor:pointer}
-.app {min-height:100vh;display:flex}
-.sidebar {
-  background:var(--side);border-right:1px solid var(--border);
-  width:245px;padding:24px 15px;display:flex;flex-direction:column;
-  flex-shrink:0
-}
-.brand {display:flex;align-items:center;gap:12px;padding:0 10px 30px}
-.brand-icon {
-  background:linear-gradient(135deg,#397fd9,#244c8a);
-  border-radius:12px;width:42px;height:42px;
-  display:grid;place-items:center;font-size:21px;font-weight:bold
-}
-.brand strong {letter-spacing:1px}
-.brand small {display:block;color:var(--muted);margin-top:5px;font-size:10px}
-.nav-label {color:#71849e;letter-spacing:1.5px;padding:12px;font-size:10px}
-.nav button {
-  display:flex;align-items:center;gap:12px;width:100%;
-  color:#aabbd0;background:transparent;border:0;
-  border-radius:8px;padding:13px 12px;margin:2px 0;text-align:left
-}
-.nav button:hover,.nav button.active {color:white;background:#203d62}
-.nav-icon {width:21px;text-align:center;font-size:17px}
-.side-bottom {
-  border-top:1px solid var(--border);color:var(--muted);
-  margin-top:auto;padding:18px 10px 0;font-size:11px;line-height:1.7
-}
-.main {flex:1;min-width:0}
-.topbar {
-  height:76px;border-bottom:1px solid var(--border);
-  display:flex;align-items:center;justify-content:space-between;padding:0 32px
-}
-.crumb {color:var(--muted);letter-spacing:1px;margin-bottom:6px;font-size:10px}
-.topbar h1 {margin:0;font-size:20px}
-.user {display:flex;align-items:center;gap:10px}
-.avatar {
-  width:36px;height:36px;border-radius:50%;background:#29466c;
-  display:grid;place-items:center;font-weight:bold
-}
-.user small {display:block;color:var(--muted);margin-top:4px;font-size:11px}
-.content {max-width:1600px;margin:auto;padding:30px 32px}
-.page {display:none}
-.page.active {display:block}
-.heading {
-  display:flex;justify-content:space-between;align-items:center;
-  gap:15px;margin-bottom:24px
-}
-.heading h2 {margin:0;font-size:23px}
-.heading p {color:var(--muted);margin:7px 0 0;font-size:12px}
-.tag {border:1px solid var(--border);color:var(--muted);border-radius:7px;padding:8px 11px;font-size:11px}
-.stats {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
-.stat,.panel {background:var(--surface);border:1px solid var(--border);border-radius:11px}
-.stat {padding:19px}
-.stat-label {color:var(--muted);font-size:12px}
-.stat-value {margin:13px 0 7px;font-size:29px;font-weight:bold}
-.stat-note {color:var(--muted);font-size:11px}
-.panel {margin-top:18px;padding:21px}
-.panel-head {display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:17px}
-.panel-head h3 {margin:0;font-size:14px}
-.muted {color:var(--muted)}
-.small {font-size:11px}
-.columns {display:grid;grid-template-columns:1.6fr 1fr;gap:17px}
-.welcome {
-  background:linear-gradient(110deg,#172d4a,#142238);
-  border:1px solid #2b4668;border-radius:12px;margin-bottom:20px;padding:25px
-}
-.welcome .eyebrow {color:#8fb9f2;letter-spacing:1.4px;font-size:10px}
-.welcome h2 {margin:12px 0 8px;font-size:24px}
-.welcome p {color:#aabbd0;max-width:650px;margin:0;font-size:12px;line-height:1.6}
-.quick-links {display:flex;flex-wrap:wrap;gap:9px;margin-top:19px}
-.quick-links button,.btn {
-  border:1px solid var(--border);color:#e8f1ff;
-  background:#203653;border-radius:7px;padding:10px 13px;font-size:11px
-}
-.quick-links button:hover,.btn:hover {border-color:var(--blue)}
-.table-tools {display:flex;align-items:center;gap:10px}
-.search {
-  color:white;border:1px solid var(--border);background:#0d1929;
-  border-radius:7px;outline:none;width:260px;max-width:100%;padding:11px 12px
-}
-.search:focus {border-color:var(--blue)}
-.table-scroll {overflow-x:auto}
-table {border-collapse:collapse;width:100%;min-width:600px}
-th {
-  color:var(--muted);font-size:11px;font-weight:normal;
-  text-align:left;padding:13px 10px;border-bottom:1px solid var(--border)
-}
-td {padding:15px 10px;border-bottom:1px solid #22344b;font-size:12px}
-tr:last-child td {border-bottom:0}
-.status {display:inline-block;padding:6px 9px;border-radius:20px;font-size:10px}
-.status.good {background:#123d37;color:#5ee0b6}
-.status.warn {background:#49351e;color:#f1c47d}
-.status.off {background:#3c2930;color:#e9a2ad}
-.info-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.info-item {padding:15px;background:#0e1a2a;border:1px solid var(--border);border-radius:8px}
-.info-item span {display:block;color:var(--muted);font-size:11px;margin-bottom:8px}
-.info-item strong {font-size:14px}
-.notice {
-  border:1px solid #72552d;background:#302719;color:#f0c77e;
-  padding:13px 15px;border-radius:8px;font-size:12px;line-height:1.5
-}
-.empty {
-  min-height:170px;display:grid;place-items:center;text-align:center;
-  color:var(--muted);line-height:1.7
-}
-.mobile-nav {display:none}
-@media(max-width:900px) {
-  .sidebar {width:205px}
-  .stats {grid-template-columns:repeat(2,minmax(0,1fr))}
-  .columns {grid-template-columns:1fr}
-}
-@media(max-width:650px) {
-  .app {display:block;padding-bottom:70px}
-  .sidebar {display:none}
-  .topbar {height:65px;padding:0 16px}
-  .content {padding:20px 14px}
-  .heading {align-items:flex-start;flex-direction:column}
-  .heading h2 {font-size:20px}
-  .stats {gap:9px}
-  .stat {padding:14px}
-  .stat-value {font-size:23px}
-  .panel {padding:15px}
-  .search {width:100%}
-  .table-tools {width:100%}
-  .user {font-size:11px}
-  .mobile-nav {
-    display:flex;position:fixed;bottom:0;left:0;right:0;
-    height:64px;background:#101c2d;border-top:1px solid var(--border);
-    justify-content:space-around;z-index:10
-  }
-  .mobile-nav button {
-    background:transparent;border:0;color:var(--muted);
-    font-size:10px;display:flex;flex-direction:column;
-    align-items:center;justify-content:center;gap:4px
-  }
-  .mobile-nav button.active {color:#8fb9f2}
-  .mobile-nav span {font-size:18px}
-  .info-grid {grid-template-columns:1fr}
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1422">
+  <title>Мой автопарк</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <script src="./script.js" defer></script>
 </head>
 <body>
-<div class="app">
-<aside class="sidebar">
-  <div class="brand">
+
+<section class="login-screen" id="loginScreen">
+  <form class="login-card" id="loginForm">
     <div class="brand-icon">А</div>
-    <div><strong>МОЙ АВТОПАРК</strong><small>FLEET MANAGEMENT</small></div>
-  </div>
-  <div class="nav-label">ГЛАВНОЕ МЕНЮ</div>
-  <nav class="nav" id="sideNav">
-    <button class="active" data-page="dashboard"><span class="nav-icon">▦</span>Обзор</button>
-    <button data-page="vehicles"><span class="nav-icon">🚛</span>Транспорт</button>
-    <button data-page="gps"><span class="nav-icon">◎</span>GPS-мониторинг</button>
-    <button data-page="fuel"><span class="nav-icon">⛽</span>Топливо</button>
-    <button data-page="drivers"><span class="nav-icon">♙</span>Водители</button>
-    <button data-page="repairs"><span class="nav-icon">⚙</span>Ремонты</button>
-    <button data-page="trips"><span class="nav-icon">⇄</span>Рейсы</button>
-    <button data-page="finance"><span class="nav-icon">₽</span>Финансы</button>
-    <button data-page="reports"><span class="nav-icon">▤</span>Отчёты</button>
-    <button data-page="settings"><span class="nav-icon">⚙</span>Настройки</button>
-  </nav>
-  <div class="side-bottom">Система управления автопарком<br>Демонстрационная версия</div>
-</aside>
+    <h1>Мой автопарк</h1>
+    <p>Войди в систему управления автопарком.</p>
+    <input class="field" id="email" type="email"
+      placeholder="Электронная почта" required>
+    <input class="field" id="password" type="password"
+      placeholder="Пароль" required>
+    <button class="btn primary" id="loginButton">Войти</button>
+    <div id="loginMessage" class="message"></div>
+  </form>
+</section>
 
-<main class="main">
-<header class="topbar">
-  <div><div class="crumb">УПРАВЛЕНИЕ / АВТОПАРК</div><h1 id="pageTitle">Обзор</h1></div>
-  <div class="user"><div class="avatar">А</div><div>Администратор<small>Демо-режим</small></div></div>
-</header>
+<div class="app hidden" id="app">
+  <aside class="sidebar">
+    <div class="brand">
+      <div class="brand-icon">А</div>
+      <div><strong>МОЙ АВТОПАРК</strong><small>FLEET MANAGEMENT</small></div>
+    </div>
+    <div class="nav-label">ГЛАВНОЕ МЕНЮ</div>
+    <nav class="nav" id="sideNav">
+      <button class="active" data-page="dashboard">▦ Обзор</button>
+      <button data-page="vehicles">🚛 Транспорт</button>
+      <button data-page="gps">◎ GPS-мониторинг</button>
+      <button data-page="fuel">⛽ Топливо</button>
+      <button data-page="drivers">♙ Водители</button>
+      <button data-page="repairs">⚙ Ремонты</button>
+      <button data-page="trips">⇄ Рейсы</button>
+      <button data-page="finance">₽ Финансы</button>
+      <button data-page="reports">▤ Отчёты</button>
+      <button data-page="settings">⚙ Настройки</button>
+    </nav>
+    <div class="sidebar-footer">Система управления автопарком</div>
+  </aside>
 
-<div class="content">
-<section class="page active" id="dashboard">
-  <div class="welcome">
-    <div class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
-    <h2>Добро пожаловать в автопарк</h2>
-    <p>Единая система контроля транспорта, водителей, топлива, ремонтов и финансов. Сейчас отображаются тестовые данные.</p>
-    <div class="quick-links">
-      <button data-go="vehicles">Открыть транспорт</button>
-      <button data-go="gps">GPS-мониторинг</button>
-      <button data-go="reports">Посмотреть отчёты</button>
-    </div>
-  </div>
-  <div class="stats">
-    <div class="stat"><div class="stat-label">Всего машин в системе</div><div class="stat-value">7</div><div class="stat-note">Из планируемых 80</div></div>
-    <div class="stat"><div class="stat-label">На линии</div><div class="stat-value">7</div><div class="stat-note">Тестовый статус</div></div>
-    <div class="stat"><div class="stat-label">Требуют внимания</div><div class="stat-value">0</div><div class="stat-note">Тестовые данные</div></div>
-    <div class="stat"><div class="stat-label">GPS-подключение</div><div class="stat-value">—</div><div class="stat-note">Не подключено</div></div>
-  </div>
-  <div class="columns">
-    <div class="panel">
-      <div class="panel-head"><h3>Последний транспорт</h3><span class="muted small">7 единиц</span></div>
-      <div class="table-scroll"><table><thead><tr><th>Номер</th><th>Модель</th><th>Статус</th></tr></thead><tbody id="recentRows"></tbody></table></div>
-    </div>
-    <div class="panel">
-      <div class="panel-head"><h3>Состояние системы</h3></div>
-      <div class="info-grid">
-        <div class="info-item"><span>База данных</span><strong>Не подключена</strong></div>
-        <div class="info-item"><span>GPS</span><strong>Не подключён</strong></div>
-        <div class="info-item"><span>Топливные карты</span><strong>Не подключены</strong></div>
-        <div class="info-item"><span>Доступ директора</span><strong>Не настроен</strong></div>
+  <main class="main">
+    <header class="topbar">
+      <div>
+        <div class="crumb">УПРАВЛЕНИЕ / АВТОПАРК</div>
+        <h1 id="pageTitle">Обзор</h1>
       </div>
+      <div class="user">
+        <div class="avatar">А</div>
+        <div>
+          <span id="userName">Пользователь</span>
+          <small id="userRole">Загрузка роли...</small>
+        </div>
+        <button class="btn secondary" id="logoutButton">Выйти</button>
+      </div>
+    </header>
+
+    <div class="content">
+      <section class="page active" id="dashboard">
+        <div class="welcome">
+          <div class="muted small">ПАНЕЛЬ УПРАВЛЕНИЯ</div>
+          <h2>Добро пожаловать в автопарк</h2>
+          <p>Контроль транспорта, топлива, ремонтов и финансов в одном месте.</p>
+          <button class="btn primary" data-go="fuel">Загрузить топливо ППР</button>
+        </div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">Транспорт</div><div class="stat-value" id="totalVehicles">—</div><div class="stat-note">Из базы данных</div></div>
+          <div class="stat"><div class="stat-label">На линии</div><div class="stat-value">—</div><div class="stat-note">Нет данных о статусах</div></div>
+          <div class="stat"><div class="stat-label">Требуют внимания</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
+          <div class="stat"><div class="stat-label">GPS</div><div class="stat-value">—</div><div class="stat-note">Ожидает подключения</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>Последний транспорт</h3></div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Номер</th><th>Марка</th><th>Тип</th><th>Статус</th></tr></thead>
+              <tbody id="recentRows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <section class="page" id="vehicles">
+        <div class="heading"><div><h2>Транспортные средства</h2><p>Данные из защищённой базы</p></div></div>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Реестр транспорта</h3>
+            <input class="search" id="vehicleSearch" placeholder="Поиск по номеру">
+          </div>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th>Номер</th><th>Марка</th><th>Тип</th><th>Пробег</th><th>Статус</th></tr></thead>
+              <tbody id="vehicleRows"></tbody>
+            </table>
+          </div>
+          <div id="vehicleMessage" class="message"></div>
+        </div>
+      </section>
+
+      <section class="page" id="gps">
+        <div class="heading"><div><h2>GPS-мониторинг</h2><p>Местоположение транспорта</p></div></div>
+        <div class="notice">GPS ещё не подключён. Для автоматических координат потребуется интеграция с АО «ГЛОНАСС».</div>
+        <div class="panel empty">Карта появится после подключения GPS.</div>
+      </section>
+
+      <section class="page" id="fuel">
+        <div class="heading"><div><h2>Топливо</h2><p>Отчёты топливных карт ППР</p></div></div>
+        <div class="stats">
+          <div class="stat"><div class="stat-label">Операции в файле</div><div class="stat-value" id="fuelCount">—</div></div>
+          <div class="stat"><div class="stat-label">Литры нетто</div><div class="stat-value" id="fuelLitres">—</div></div>
+          <div class="stat"><div class="stat-label">Сумма</div><div class="stat-value" id="fuelAmount">—</div></div>
+          <div class="stat"><div class="stat-label">Строки отчёта</div><div class="stat-value" id="fuelRowsCount">—</div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Загрузка отчёта ППР</h3>
+            <span class="muted small">Excel / CSV</span>
+          </div>
+          <p class="muted">Выбери выгрузку из кабинета ППР. Сначала покажем предварительный просмотр. Данные пока не записываются в базу.</p>
+          <input id="pprFile" type="file" accept=".xlsx,.xls,.csv" hidden>
+          <button class="btn primary" id="pprUploadButton">⬆ Загрузить ГСМ</button>
+          <button class="btn secondary" id="clearPprButton">Очистить просмотр</button>
+          <div id="pprMessage" class="message"></div>
+          <div id="pprSummary" class="info-grid"></div>
+          <div id="pprPreview" class="preview"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h3>История загрузок</h3></div>
+          <div class="empty">История появится после подключения сохранения операций.</div>
+        </div>
+      </section>
+
+      <section class="page" id="drivers"><div class="heading"><div><h2>Водители</h2><p>Справочник водителей</p></div></div><div class="panel empty">Раздел будет подключён к базе данных.</div></section>
+      <section class="page" id="repairs"><div class="heading"><div><h2>Ремонты</h2><p>Техническое обслуживание</p></div></div><div class="panel empty">Раздел будет подключён к базе данных.</div></section>
+      <section class="page" id="trips"><div class="heading"><div><h2>Рейсы</h2><p>Маршруты и поездки</p></div></div><div class="panel empty">Раздел будет подключён к базе данных.</div></section>
+      <section class="page" id="finance"><div class="heading"><div><h2>Финансы</h2><p>Доходы и расходы</p></div></div><div class="panel empty">Раздел будет подключён к базе данных.</div></section>
+      <section class="page" id="reports"><div class="heading"><div><h2>Отчёты</h2><p>Сводные показатели</p></div></div><div class="panel empty">Отчёты появятся после подключения фактических данных.</div></section>
+
+      <section class="page" id="settings">
+        <div class="heading"><div><h2>Настройки</h2><p>Параметры системы</p></div></div>
+        <div class="panel">
+          <div class="info-grid">
+            <div class="info-item"><span>Пользователь</span><strong id="settingsEmail">—</strong></div>
+            <div class="info-item"><span>Роль</span><strong id="settingsRole">—</strong></div>
+            <div class="info-item"><span>База данных</span><strong>Supabase</strong></div>
+            <div class="info-item"><span>Топливные карты</span><strong>Загрузка Excel</strong></div>
+          </div>
+        </div>
+      </section>
     </div>
-  </div>
-</section>
-
-<section class="page" id="vehicles">
-  <div class="heading"><div><h2>Транспортные средства</h2><p>Список машин автопарка</p></div><span class="tag">7 тестовых единиц</span></div>
-  <div class="panel">
-    <div class="panel-head"><h3>Реестр транспорта</h3><div class="table-tools"><input class="search" id="vehicleSearch" placeholder="Поиск по номеру..."></div></div>
-    <div class="table-scroll"><table><thead><tr><th>Номер</th><th>Марка</th><th>Тип</th><th>Пробег</th><th>Статус</th></tr></thead><tbody id="vehicleRows"></tbody></table></div>
-  </div>
-</section>
-
-<section class="page" id="gps">
-  <div class="heading"><div><h2>GPS-мониторинг</h2><p>Местоположение и состояние транспорта</p></div><span class="tag">Нет подключения</span></div>
-  <div class="notice">GPS пока не подключён к системе. Для автоматического получения координат потребуется согласованный доступ к данным АО «ГЛОНАСС» через API или другой поддерживаемый способ интеграции.</div>
-  <div class="panel"><div class="panel-head"><h3>Карта автопарка</h3></div><div class="empty">◎<br>Карта появится после подключения GPS-данных.<br>Сейчас реальные координаты не загружаются.</div></div>
-</section>
-
-<section class="page" id="fuel">
-  <div class="heading"><div><h2>Топливо</h2><p>Заправки, расходы и потребление</p></div></div>
-  <div class="stats">
-    <div class="stat"><div class="stat-label">Заправки</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-    <div class="stat"><div class="stat-label">Литры</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-    <div class="stat"><div class="stat-label">Расход</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-    <div class="stat"><div class="stat-label">Стоимость</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-  </div>
-  <div class="panel"><div class="empty">Данные появятся после подключения топливных карт или загрузки отчётов.</div></div>
-</section>
-
-<section class="page" id="drivers">
-  <div class="heading"><div><h2>Водители</h2><p>Сведения о водителях и закреплённом транспорте</p></div></div>
-  <div class="panel"><div class="empty">Список водителей пока не заполнен.<br>Личные данные сотрудников в демоверсию не добавляются.</div></div>
-</section>
-
-<section class="page" id="repairs">
-  <div class="heading"><div><h2>Ремонты и обслуживание</h2><p>Техническое состояние и история обслуживания</p></div></div>
-  <div class="panel"><div class="empty">Записи о ремонтах появятся после подключения базы данных.</div></div>
-</section>
-
-<section class="page" id="trips">
-  <div class="heading"><div><h2>Рейсы</h2><p>Маршруты, поездки и эффективность</p></div></div>
-  <div class="panel"><div class="empty">Рейсы пока не загружены.</div></div>
-</section>
-
-<section class="page" id="finance">
-  <div class="heading"><div><h2>Финансы</h2><p>Доходы, расходы и рентабельность</p></div></div>
-  <div class="stats">
-    <div class="stat"><div class="stat-label">Доходы</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-    <div class="stat"><div class="stat-label">Расходы</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-    <div class="stat"><div class="stat-label">Прибыль</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-    <div class="stat"><div class="stat-label">На 1 км</div><div class="stat-value">—</div><div class="stat-note">Нет данных</div></div>
-  </div>
-  <div class="panel"><div class="empty">Финансовые показатели появятся после подключения защищённой базы данных.</div></div>
-</section>
-
-<section class="page" id="reports">
-  <div class="heading"><div><h2>Отчёты</h2><p>Сводная информация по автопарку</p></div></div>
-  <div class="panel"><div class="empty">Отчёты станут доступны после загрузки фактических данных.</div></div>
-</section>
-
-<section class="page" id="settings">
-  <div class="heading"><div><h2>Настройки</h2><p>Подключения и параметры системы</p></div></div>
-  <div class="panel">
-    <div class="notice">Демонстрационная версия. Не вводите здесь пароли, API-ключи или реальные данные автопарка.</div>
-    <div class="info-grid" style="margin-top:16px">
-      <div class="info-item"><span>База данных</span><strong>Ожидает подключения</strong></div>
-      <div class="info-item"><span>АО «ГЛОНАСС»</span><strong>Ожидает настройки API</strong></div>
-      <div class="info-item"><span>Роль администратора</span><strong>Макет интерфейса</strong></div>
-      <div class="info-item"><span>Роль директора</span><strong>Макет интерфейса</strong></div>
-    </div>
-  </div>
-</section>
-</div>
-</main>
+  </main>
 </div>
 
 <nav class="mobile-nav" id="mobileNav">
@@ -300,61 +169,5 @@ tr:last-child td {border-bottom:0}
   <button data-page="reports"><span>▤</span>Отчёты</button>
 </nav>
 
-<script>
-const vehicles = Array.from({length:7},(_,i)=>({
-  number:`СА-0${i+1}`,
-  brand:"HOWO",
-  type:"Самосвал",
-  mileage:"—",
-  status:"Работает"
-}));
-
-const titles = {
-  dashboard:"Обзор",vehicles:"Транспорт",
-  gps:"GPS-мониторинг",fuel:"Топливо",
-  drivers:"Водители",repairs:"Ремонты",
-  trips:"Рейсы",finance:"Финансы",
-  reports:"Отчёты",settings:"Настройки"
-};
-
-function fillVehicles(list=vehicles) {
-  const html=list.map(v=>`
-    <tr>
-      <td><strong>${v.number}</strong></td>
-      <td>${v.brand}</td>
-      <td>${v.type}</td>
-      <td>${v.mileage}</td>
-      <td><span class="status good">${v.status}</span></td>
-    </tr>`).join("");
-  document.getElementById("vehicleRows").innerHTML=html;
-  document.getElementById("recentRows").innerHTML=list.slice(0,5).map(v=>`
-    <tr><td><strong>${v.number}</strong></td><td>${v.brand} ${v.type}</td>
-    <td><span class="status good">${v.status}</span></td></tr>`).join("");
-}
-
-function showPage(id) {
-  if(!titles[id]) return;
-  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
-  document.getElementById(id).classList.add("active");
-  document.getElementById("pageTitle").textContent=titles[id];
-  document.querySelectorAll("[data-page]").forEach(b=>{
-    b.classList.toggle("active",b.dataset.page===id);
-  });
-  window.scrollTo(0,0);
-}
-
-document.querySelectorAll("[data-page]").forEach(button=>{
-  button.addEventListener("click",()=>showPage(button.dataset.page));
-});
-document.querySelectorAll("[data-go]").forEach(button=>{
-  button.addEventListener("click",()=>showPage(button.dataset.go));
-});
-document.getElementById("vehicleSearch").addEventListener("input",e=>{
-  const q=e.target.value.toLowerCase();
-  fillVehicles(vehicles.filter(v=>v.number.toLowerCase().includes(q)));
-});
-
-fillVehicles();
-</script>
 </body>
 </html>
