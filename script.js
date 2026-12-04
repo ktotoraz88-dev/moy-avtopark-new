@@ -4,7 +4,8 @@
   const SUPABASE_URL = "https://tmojdzjbjdjsltpbbpbn.supabase.co";
   const SUPABASE_KEY = "sb_publishable_38HFD0PHkhVhTvSiYxMY4Q_AIi7ZNos";
   const cloud = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY);
-  let cloudUser = null, cloudTimer = null, cloudBusy = false;
+  const SHARED_FLEET_ID = "00000000-0000-4000-8000-000000000001";
+  let cloudTimer = null, cloudBusy = false, cloudReady = false;
   const VEHICLES = ["СА-01","СА-02","СА-03","СА-04","СА-05","СА-06","СА-07"];
   const $ = id => document.getElementById(id);
   const money = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0) + " ₽";
@@ -22,17 +23,17 @@
 
   function save(){
     localStorage.setItem(KEY,JSON.stringify(db)); renderAll();
-    if (cloudUser) {
+    if (cloudReady) {
       clearTimeout(cloudTimer);
       cloudTimer=setTimeout(()=>syncToCloud(),700);
     }
   }
   async function syncToCloud(){
-    if(!cloudUser || cloudBusy || !cloud) return;
+    if(!cloudReady || cloudBusy || !cloud) return;
     cloudBusy=true;
     try{
       const {error}=await cloud.from("fleet_app_data").upsert(
-        {user_id:cloudUser.id,data:db,updated_at:new Date().toISOString()},
+        {user_id:SHARED_FLEET_ID,data:db,updated_at:new Date().toISOString()},
         {onConflict:"user_id"}
       );
       if(error) throw error;
@@ -41,13 +42,11 @@
     finally{cloudBusy=false;}
   }
   function setCloudStatus(s){const el=$("cloudStatus");if(el)el.textContent=s;}
-  async function enterCloudSession(session){
-    cloudUser=session.user;
-    $("cloudAuth").style.display="none";
-    $("cloudSignOut").style.display="inline-block";
-    setCloudStatus("Загружаю облачные данные…");
+  async function initCloud(){
+    if(!cloud){setCloudStatus("Не удалось загрузить облачную библиотеку");return;}
+    setCloudStatus("Подключаюсь к облаку…");
     try{
-      const {data,error}=await cloud.from("fleet_app_data").select("data").eq("user_id",cloudUser.id).maybeSingle();
+      const {data,error}=await cloud.from("fleet_app_data").select("data").eq("user_id",SHARED_FLEET_ID).maybeSingle();
       if(error) throw error;
       if(data?.data && typeof data.data==="object"){
         db=data.data;
@@ -56,12 +55,15 @@
         if(!db.monthlyMileage||typeof db.monthlyMileage!=="object")db.monthlyMileage={};
         VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Работает",mileage:0});});
         localStorage.setItem(KEY,JSON.stringify(db));
-        renderAll();setCloudStatus("Облачные данные загружены");
+        renderAll();
+        cloudReady=true;
+        setCloudStatus("Облачные данные загружены");
       }else{
+        cloudReady=true;
         await syncToCloud();
-        setCloudStatus("Локальные данные перенесены в облако");
+        setCloudStatus("Данные этого устройства загружены в облако");
       }
-    }catch(e){setCloudStatus("Ошибка: "+e.message);$("cloudAuth").style.display="grid";}
+    }catch(e){setCloudStatus("Ошибка облака: "+e.message);}
   }
   function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
   function total(list,fn){return list.reduce((s,x)=>s+(Number(fn(x))||0),0);}
@@ -212,28 +214,5 @@
   $("today").textContent=new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
   $("footerYear").textContent=new Date().getFullYear();
   renderAll();
-  if(!cloud){
-    $("cloudAuthMessage").textContent="Не удалось загрузить библиотеку Supabase. Проверьте подключение к интернету.";
-  }else{
-    $("cloudSignIn").onclick=async()=>{
-      const email=$("cloudEmail").value.trim(),password=$("cloudPassword").value;
-      const msg=$("cloudAuthMessage");msg.textContent="Выполняю вход…";
-      const {data,error}=await cloud.auth.signInWithPassword({email,password});
-      if(error){msg.textContent=error.message;return;}
-      await enterCloudSession(data.session);
-    };
-    $("cloudSignUp").onclick=async()=>{
-      const email=$("cloudEmail").value.trim(),password=$("cloudPassword").value;
-      const msg=$("cloudAuthMessage");
-      if(password.length<6){msg.textContent="Пароль должен содержать не менее 6 символов.";return;}
-      msg.textContent="Создаю аккаунт…";
-      const {data,error}=await cloud.auth.signUp({email,password});
-      if(error){msg.textContent=error.message;return;}
-      if(data.session) await enterCloudSession(data.session);
-      else msg.textContent="Аккаунт создан. Проверь почту, подтверди адрес, затем войди здесь.";
-    };
-    $("cloudSignOut").onclick=async()=>{await cloud.auth.signOut();cloudUser=null;$("cloudAuth").style.display="grid";$("cloudSignOut").style.display="none";setCloudStatus("Не выполнен вход");};
-    cloud.auth.getSession().then(({data})=>{if(data.session)enterCloudSession(data.session);});
-    cloud.auth.onAuthStateChange((event,session)=>{if(event==="SIGNED_IN"&&session&&!cloudUser)enterCloudSession(session);});
-  }
+  initCloud();
 })();

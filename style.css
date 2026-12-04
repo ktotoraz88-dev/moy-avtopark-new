@@ -7,10 +7,3 @@
 .month-label{display:grid;gap:6px;color:var(--muted);font-size:11px;font-weight:700;min-width:150px}.month-label input,.compact-input{border:1px solid #dfe4ed;border-radius:8px;padding:9px 10px;font:12px Inter,Arial;color:var(--ink);background:#fff;min-width:105px}.fuel-control-table{min-width:850px}.fuel-control-table td{vertical-align:middle}.compact-input{width:125px}.btn-small{padding:8px 10px;font-size:10px}.fuel-status{display:inline-block;border-radius:30px;padding:6px 9px;font-size:10px;font-weight:700}.fuel-status.good{background:#e8f7f0;color:#16865f}.fuel-status.warning{background:#fff0e8;color:#b64a20}.fuel-status.neutral{background:#eef2f8;color:#657187}
 @media(max-width:760px){.panel-head:has(.month-label){flex-direction:column}.month-label{width:100%}.month-label input{width:100%}}
 
-.cloud-auth{position:fixed;inset:0;z-index:10000;background:rgba(8,15,28,.78);display:grid;place-items:center;padding:18px}
-.cloud-auth-card{background:#fff;border-radius:18px;padding:26px;width:min(100%,430px);box-shadow:0 20px 70px #0005}
-.cloud-auth-card h2{margin:0 0 9px;color:#152238}.cloud-auth-card p,.cloud-auth-card small{color:#667085;line-height:1.5}
-.cloud-auth-card label{display:grid;gap:7px;margin:14px 0;font-size:13px;font-weight:700;color:#344054}
-.cloud-auth-card input{border:1px solid #dfe4ed;border-radius:9px;padding:12px;font:14px Arial;min-width:0}
-.cloud-auth-actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:16px}
-.cloud-auth-card small{display:block;margin-top:12px;font-size:11px}
