@@ -24,6 +24,7 @@
         <button class="nav-link" data-page="drivers"><span>♙</span> Водители</button>
         <button class="nav-link" data-page="repairs"><span>⚙</span> Ремонты</button>
         <button class="nav-link" data-page="gps"><span>⌖</span> GPS-мониторинг</button>
+        <button class="nav-link" data-page="trips"><span>⇄</span> Рейсы</button>
         <button class="nav-link" data-page="reports"><span>▧</span> Отчёты</button>
       </nav>
       <div class="sidebar-bottom"><span class="status-dot"></span> Облачная синхронизация <small id="cloudStatus">Подключение к облаку…</small></div>
@@ -66,8 +67,24 @@
         <p id="gpsMessage" class="message">Координаты загружаются по запросу. Обновляйте кнопкой выше.</p><div id="gpsMap" class="gps-map" aria-label="Карта последнего местоположения транспорта"></div><div class="panel"><div class="panel-head"><h3>Последние сигналы</h3><span id="gpsUpdated" class="gps-updated">Пока не загружено</span></div><div class="table-wrap"><table><thead><tr><th>Транспорт</th><th>Время сообщения</th><th>Пробег</th><th>Уровень топлива</th><th>Расход по датчику</th><th>Зажигание</th><th>Скорость</th><th>Координаты</th><th>Статус</th></tr></thead><tbody id="gpsVehicleList"><tr><td colspan="9">Нажмите «Обновить точки», чтобы получить GPS.</td></tr></tbody></table></div></div>
         <div class="panel fuel-control-panel"><div class="panel-head"><div><h3>Контроль расхода топлива</h3><p>Норма и пробег за месяц задаются вручную.</p></div><label class="month-label">Месяц<input type="month" id="fuelControlMonth"></label></div><div class="help">Расчёт расхода — оценка по заправкам и указанному пробегу.</div><div class="table-wrap"><table class="fuel-control-table"><thead><tr><th>Машина</th><th>Норма, л / 100 км</th><th>Пробег, км</th><th>Заправлено, л</th><th>Расчётный расход</th><th>Оценка</th><th></th></tr></thead><tbody id="fuelControlTable"></tbody></table></div><div id="fuelControlMessage" class="message"></div></div>
       </section>
+      <section class="page" id="page-trips">
+        <div class="section-toolbar"><div><h2>Учёт рейсов</h2><p>Записывайте поездки по каждой машине. Пока рейсы добавляются вручную — автоматическое определение через GPStat ещё не подтверждено.</p></div><button class="btn btn-ghost" data-export="trips">Скачать CSV</button></div>
+        <div class="panel manual-panel"><h3>Добавить рейс</h3><div class="form-grid">
+          <label>Дата рейса<input type="date" id="tripDate"></label>
+          <label>Машина<select id="tripVehicle"></select></label>
+          <label>Водитель<input id="tripDriver" placeholder="ФИО водителя"></label>
+          <label>Груз / задача<input id="tripCargo" placeholder="Например, щебень"></label>
+          <label>Откуда<input id="tripFrom" placeholder="Пункт отправления"></label>
+          <label>Куда<input id="tripTo" placeholder="Пункт назначения"></label>
+          <label>Пробег за рейс, км<input type="number" min="0" step="0.1" id="tripMileage"></label>
+          <label>Оплата за рейс, ₽<input type="number" min="0" step="0.01" id="tripAmount"></label>
+          <label class="wide">Комментарий<input id="tripNote" placeholder="Дополнительная информация"></label>
+        </div><button class="btn btn-primary" id="addTrip">Сохранить рейс</button><div id="tripMessage" class="message"></div></div>
+        <div class="stats-grid compact" id="tripStats"></div>
+        <div class="panel"><div class="panel-head"><h3>Список рейсов</h3></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Водитель</th><th>Груз</th><th>Откуда</th><th>Куда</th><th>Км</th><th>Оплата</th><th></th></tr></thead><tbody id="tripTable"></tbody></table></div></div>
+      </section>
       <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по каждой машине.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
       <footer>Мой автопарк · <span id="footerYear"></span></footer>
     </main>
-  </div><div class="toast" id="toast"></div><script src="script.js?v=10"></script><script src="gps.js?v=10"></script>
+  </div><div class="toast" id="toast"></div><script src="script.js?v=11"></script><script src="gps.js?v=10"></script>
 </body></html>
