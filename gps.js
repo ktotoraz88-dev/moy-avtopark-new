@@ -94,7 +94,6 @@ async function load(){
  }catch(e){status("Ошибка GPS: "+e.message,true);if(!$("gpsVehicleList").innerHTML.trim())$("gpsVehicleList").innerHTML='<tr><td colspan="9">Данные GPS не получены.</td></tr>';}
  finally{loading=false;}
 }
-setupRouteHistory();
 const refresh=$("gpsRefresh");if(refresh)refresh.addEventListener("click",()=>{lastAttempt=0;load();});
 const gpsNav=document.querySelector('[data-page="gps"]');
 if(gpsNav)gpsNav.addEventListener("click",()=>setTimeout(()=>{if(gpsPageVisible()){initMap();drawMarkers();if(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS)load();}},180));
