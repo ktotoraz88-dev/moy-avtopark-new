@@ -68,7 +68,7 @@
       if(data?.data && typeof data.data==="object"){
         db=data.data;
         migrateVehicleNames(db);
-        for(const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips","maintenancePlans","engineHours"])if(!Array.isArray(db[k]))db[k]=[];
+        for(const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips","maintenancePlans"])if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
         if(!db.monthlyMileage||typeof db.monthlyMileage!=="object")db.monthlyMileage={};
         if(!Array.isArray(db.maintenancePlans))db.maintenancePlans=[];
