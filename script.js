@@ -317,18 +317,18 @@
     if(!joined.trim())return null;
     const dateCell=row.find(c=>parseDateCell(c));const date=parseDateCell(dateCell);if(!date)return null;
     const isCommission=/комисс|комиссия/.test(joined),isFine=/штраф/.test(joined);if(!isCommission&&!isFine)return null;
-    // In the supplied PPR layout, transaction value is usually in the last monetary column;
-    // avoid using bracketed service codes and dates as amounts.
     const nums=row.map(parseNum).filter(n=>n>0);
     if(!nums.length)return null;
     let amount=nums[nums.length-1];
-    // When row ends with a textual description/code, choose the last plausible amount before it.
     if(amount>10000000)amount=nums[nums.length-2]||0;
     if(amount<=0)return null;
     const desc=row.map(c=>String(c??"").trim()).filter(Boolean).filter(s=>!parseDateCell(s)).join(" · ");
-    const plateCell=row.map(c=>String(c??"").toUpperCase().replace(/[АВЕКМНОРСТУХ]/g,ch=>({"А":"A","В":"B","Е":"E","К":"K","М":"M","Н":"H","О":"O","Р":"P","С":"C","Т":"T","У":"Y","Х":"X"}[ch]||ch)).replace(/[^A-Z0-9]/g,"")).find(c=>VEHICLES.some(v=>v.toUpperCase().replace(/[АВЕКМНОРСТУХ]/g,ch=>({"А":"A","В":"B","Е":"E","К":"K","М":"M","Н":"H","О":"O","Р":"P","С":"C","Т":"T","У":"Y","Х":"X"}[ch]||ch)).replace(/[^A-Z0-9]/g,"")===c));const vehicle=plateCell?VEHICLES.find(v=>v.toUpperCase().replace(/[АВЕКМНОРСТУХ]/g,ch=>({"А":"A","В":"B","Е":"E","К":"K","М":"M","Н":"H","О":"O","Р":"P","С":"C","Т":"T","У":"Y","Х":"X"}[ch]||ch)).replace(/[^A-Z0-9]/g,"")===plateCell):$("fineVehicle").value;return {id:crypto.randomUUID(),vehicle,type:isCommission?"commission":"fine",date,amount:Math.round(amount*100)/100,description:desc.slice(0,240)};
+    // The operator imports one file per vehicle. The selected vehicle is authoritative:
+    // plate text in descriptions/metadata must not silently reassign imported records.
+    const vehicle=$("fineVehicle").value;
+    return {id:crypto.randomUUID(),vehicle,type:isCommission?"commission":"fine",date,amount:Math.round(amount*100)/100,description:desc.slice(0,240)};
   }
-  function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
+    function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
   $("importFuel").onclick=async()=>{const msg=$("fuelImportMessage");msg.className="message";msg.textContent="Читаю файл…";try{const rows=await readRows($("fuelFile").files[0]);const parsed=rows.map(fuelRow).filter(Boolean);let added=0;for(const x of parsed)if(!duplicate(db.fuel,x)){db.fuel.push(x);added++;}save();msg.textContent=`Найдено строк: ${parsed.length}. Добавлено: ${added}. Пропущено дублей: ${parsed.length-added}. Машина: ${$("fuelVehicle").value}.`;if(!parsed.length){msg.className="message error";msg.textContent="Не нашёл строк с ДТ/ДТ2. Возможно, в файле другая структура или название топлива.";}}catch(e){msg.className="message error";msg.textContent=e.message;}};
   $("importFines").onclick=async()=>{const msg=$("fineImportMessage");msg.className="message";msg.textContent="Читаю файл…";try{const rows=await readRows($("fineFile").files[0]);const parsed=rows.map(fineRow).filter(Boolean);let added=0;for(const x of parsed)if(!duplicate(db.fines,x)){db.fines.push(x);added++;}save();msg.textContent=`Найдено строк со штрафами/комиссиями: ${parsed.length}. Добавлено: ${added}. Дубли пропущены. Машина: ${$("fineVehicle").value}. Проверьте суммы в таблице.`;if(!parsed.length){msg.className="message error";msg.textContent="Не удалось распознать строки штрафов. Для точной настройки нужен исходный Excel-файл или снимок заголовков и нескольких строк."}}catch(e){msg.className="message error";msg.textContent=e.message;}};
   $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value);if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle:$("manualFineVehicle").value,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:$("manualFineDescription").value});save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена.");};
