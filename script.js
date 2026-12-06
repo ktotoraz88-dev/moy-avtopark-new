@@ -171,7 +171,11 @@
     const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount),expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount);
     $("financeStats").innerHTML=[cardStat("Доходы",money(income),"Внесённые вручную","↗"),cardStat("Расходы",money(expenses),"Без топлива, штрафов и ремонтов","↘"),cardStat("Баланс",money(income-expenses),"Доходы минус расходы","=")].join("");
     renderFuelControl();
-    $("reportTable").innerHTML=VEHICLES.map(v=>{const inc=sumFin(v,"income"),exp=sumFin(v,"expense"),fuelCost=sumFuel(v),fine=sumFine(v,"fine"),commission=sumFine(v,"commission"),repair=sumRepair(v),allExp=exp+fuelCost+fine+commission+repair;return `<tr><td><b>${v}</b></td><td>${qty(total(vFuel(v),x=>x.quantity))}</td><td>${money(fuelCost)}</td><td>${money(fine)}</td><td>${money(commission)}</td><td>${money(repair)}</td><td>${money(inc)}</td><td>${money(allExp)}</td><td class="${inc-allExp>=0?"positive":"negative"}">${money(inc-allExp)}</td></tr>`;}).join("");
+    const allIncome=total(db.finance.filter(x=>x.type==="income"),x=>x.amount)+total(db.trips,x=>x.amount);
+    const allExpenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount);
+    const overall=$("overallReportStats");
+    if(overall)overall.innerHTML=[cardStat("Общий доход",money(allIncome),"Финансовые поступления + оплата рейсов","↗"),cardStat("Общий расход",money(allExpenses),"Зарплаты, топливо, штрафы, комиссии и ремонты","↘"),cardStat("Чистая прибыль",money(allIncome-allExpenses),"Доходы минус все учтённые расходы","₽")].join("");
+    $("reportTable").innerHTML=VEHICLES.map(v=>{const inc=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount),exp=sumFin(v,"expense"),fuelCost=sumFuel(v),fine=sumFine(v,"fine"),commission=sumFine(v,"commission"),repair=sumRepair(v),allExp=exp+fuelCost+fine+commission+repair;return `<tr><td><b>${v}</b></td><td>${qty(total(vFuel(v),x=>x.quantity))}</td><td>${money(fuelCost)}</td><td>${money(fine)}</td><td>${money(commission)}</td><td>${money(repair)}</td><td>${money(inc)}</td><td>${money(allExp)}</td><td class="${inc-allExp>=0?"positive":"negative"}">${money(inc-allExp)}</td></tr>`;}).join("");
   }
   function renderFleetAlerts(){
     const alerts=[];
