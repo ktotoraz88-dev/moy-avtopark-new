@@ -178,7 +178,7 @@
       const fuel=item.fuelLevel==null?null:Number(item.fuelLevel);
       if(km!=null&&Number.isFinite(km)&&km>0){vehicle.mileage=km;vehicle.mileageUpdatedAt=new Date().toISOString();changed++;}
       if(fuel!=null&&Number.isFinite(fuel)&&fuel>=0){vehicle.fuelLevel=fuel;vehicle.fuelUnit=item.fuelUnit||"";vehicle.fuelUpdatedAt=new Date().toISOString();changed++;}
-      if(item.fuelConsumption!=null&&Number.isFinite(Number(item.fuelConsumption))&&Number(item.fuelConsumption)>=0){vehicle.fuelConsumption=Number(item.fuelConsumption);vehicle.fuelConsumptionUnit=item.fuelConsumptionUnit||"л";vehicle.fuelConsumptionUpdatedAt=new Date().toISOString();changed++;}
+      if(item.fuelConsumption!=null&&Number.isFinite(Number(item.fuelConsumption))&&Number(item.fuelConsumption)>=0){vehicle.fuelConsumption=Number(item.fuelConsumption);vehicle.fuelConsumptionUnit=item.fuelConsumptionUnit||"";vehicle.fuelConsumptionUpdatedAt=new Date().toISOString();changed++;}
       if(typeof item.ignitionOn==="boolean"){vehicle.ignitionOn=item.ignitionOn;vehicle.ignitionUpdatedAt=new Date().toISOString();changed++;}
     }
     if(changed)save();
