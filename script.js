@@ -97,7 +97,7 @@
       <div class="detail-metric"><small>Топливо</small><b>${money(sumFuel(selectedVehicle))}</b></div>
       <div class="detail-metric"><small>Штрафы</small><b>${money(sumFine(selectedVehicle,"fine"))}</b></div>
       <div class="detail-metric"><small>Комиссии</small><b>${money(sumFine(selectedVehicle,"commission"))}</b></div>
-      <div class="detail-metric"><small>Ремонты</small><b>${money(sumRepair(selectedVehicle))}</b></div>
+      <div class="detail-metric"><small>Ремонты</small><b>${money(sumRepair(selectedVehicle))}</b></div>\n      <div class="detail-metric"><small>Пробег по GPS</small><b>${qty(db.vehicles.find(x=>x.number===selectedVehicle)?.mileage||0)} км</b></div>
     </div><div class="section-toolbar" style="margin:18px 0 0"><p>Загрузить отчёт именно для ${selectedVehicle}</p><div><button class="btn btn-ghost" id="vehicleFuelGo">Загрузить топливо</button> <button class="btn btn-ghost" id="vehicleFineGo">Загрузить штрафы</button></div></div>`;
     $("vehicleFuelGo").onclick=()=>{navigate("fuel");$("fuelVehicle").value=selectedVehicle;};
     $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=selectedVehicle;};
@@ -149,6 +149,19 @@
     $("reportTable").innerHTML=VEHICLES.map(v=>{const inc=sumFin(v,"income"),exp=sumFin(v,"expense"),fuelCost=sumFuel(v),fine=sumFine(v,"fine"),commission=sumFine(v,"commission"),repair=sumRepair(v),allExp=exp+fuelCost+fine+commission+repair;return `<tr><td><b>${v}</b></td><td>${qty(total(vFuel(v),x=>x.quantity))}</td><td>${money(fuelCost)}</td><td>${money(fine)}</td><td>${money(commission)}</td><td>${money(repair)}</td><td>${money(inc)}</td><td>${money(allExp)}</td><td class="${inc-allExp>=0?"positive":"negative"}">${money(inc-allExp)}</td></tr>`;}).join("");
   }
   function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();}
+  window.updateFleetMileageFromGps = function(records){
+    if(!Array.isArray(records)||!records.length)return 0;
+    let changed=0;
+    for(const item of records){
+      const number=String(item.vehicleNumber||"");
+      const km=Number(item.mileageKm);
+      if(!VEHICLES.includes(number)||!Number.isFinite(km)||km<0)continue;
+      const vehicle=db.vehicles.find(v=>v.number===number);
+      if(vehicle){vehicle.mileage=km;vehicle.mileageUpdatedAt=new Date().toISOString();changed++;}
+    }
+    if(changed)save();
+    return changed;
+  };
   function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
   document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const d=e.target.closest("[data-delete-driver]");if(d){db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}});
