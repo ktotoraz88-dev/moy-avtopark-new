@@ -97,7 +97,7 @@
       <div class="detail-metric"><small>Топливо</small><b>${money(sumFuel(selectedVehicle))}</b></div>
       <div class="detail-metric"><small>Штрафы</small><b>${money(sumFine(selectedVehicle,"fine"))}</b></div>
       <div class="detail-metric"><small>Комиссии</small><b>${money(sumFine(selectedVehicle,"commission"))}</b></div>
-      <div class="detail-metric"><small>Ремонты</small><b>${money(sumRepair(selectedVehicle))}</b></div>\n      <div class="detail-metric"><small>Пробег по GPS</small><b>${qty(db.vehicles.find(x=>x.number===selectedVehicle)?.mileage||0)} км</b></div>
+      <div class="detail-metric"><small>Ремонты</small><b>${money(sumRepair(selectedVehicle))}</b></div>\n      <div class="detail-metric"><small>Пробег по GPS</small><b>${(db.vehicles.find(x=>x.number===selectedVehicle)?.mileage>0)?qty(db.vehicles.find(x=>x.number===selectedVehicle).mileage)+" км":"—"}</b></div><div class="detail-metric"><small>Уровень топлива по GPS</small><b>${db.vehicles.find(x=>x.number===selectedVehicle)?.fuelLevel!=null?qty(db.vehicles.find(x=>x.number===selectedVehicle).fuelLevel)+(db.vehicles.find(x=>x.number===selectedVehicle).fuelUnit==="%"?" %":db.vehicles.find(x=>x.number===selectedVehicle).fuelUnit==="л"?" л":""):"—"}</b></div>
     </div><div class="section-toolbar" style="margin:18px 0 0"><p>Загрузить отчёт именно для ${selectedVehicle}</p><div><button class="btn btn-ghost" id="vehicleFuelGo">Загрузить топливо</button> <button class="btn btn-ghost" id="vehicleFineGo">Загрузить штрафы</button></div></div>`;
     $("vehicleFuelGo").onclick=()=>{navigate("fuel");$("fuelVehicle").value=selectedVehicle;};
     $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=selectedVehicle;};
@@ -154,10 +154,13 @@
     let changed=0;
     for(const item of records){
       const number=String(item.vehicleNumber||"");
-      const km=Number(item.mileageKm);
-      if(!VEHICLES.includes(number)||!Number.isFinite(km)||km<0)continue;
+      if(!VEHICLES.includes(number))continue;
       const vehicle=db.vehicles.find(v=>v.number===number);
-      if(vehicle){vehicle.mileage=km;vehicle.mileageUpdatedAt=new Date().toISOString();changed++;}
+      if(!vehicle)continue;
+      const km=item.mileageKm==null?null:Number(item.mileageKm);
+      const fuel=item.fuelLevel==null?null:Number(item.fuelLevel);
+      if(km!=null&&Number.isFinite(km)&&km>0){vehicle.mileage=km;vehicle.mileageUpdatedAt=new Date().toISOString();changed++;}
+      if(fuel!=null&&Number.isFinite(fuel)&&fuel>=0){vehicle.fuelLevel=fuel;vehicle.fuelUnit=item.fuelUnit||"";vehicle.fuelUpdatedAt=new Date().toISOString();changed++;}
     }
     if(changed)save();
     return changed;
