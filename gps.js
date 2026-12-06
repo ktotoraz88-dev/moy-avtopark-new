@@ -6,7 +6,7 @@ function initMap(){if(!window.L||map)return;map=L.map("gpsMap").setView([55.75,3
 function safe(v){return String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
 async function load(){status("Запрашиваю актуальные сообщения у GPStat…");$("gpsVehicleList").innerHTML='<tr><td colspan="5">Получение данных…</td></tr>';
 try{const {data,error}=await window.supabase.createClient("https://tmojdzjbjdjsltpbbpbn.supabase.co","sb_publishable_38HFD0PHkhVhTvSiYxMY4Q_AIi7ZNos").functions.invoke("fleet-gps",{body:{}});
-if(error)throw new Error(error.message);if(data?.error)throw new Error(data.error);
+if(error){let detail=error.message;try{const body=await error.context.json();if(body?.error)detail+=" — "+body.error;if(body?.stage)detail+=" (этап: "+body.stage+")";}catch{}throw new Error(detail);}if(data?.error)throw new Error(data.error);
 const vehicles=Array.isArray(data?.vehicles)?data.vehicles:[];if(!vehicles.length)throw new Error("Провайдер вернул пустой список транспорта.");
 initMap();layer.clearLayers();const valid=[];
 $("gpsVehicleList").innerHTML=vehicles.map(v=>{const ok=v.available&&Number.isFinite(v.latitude)&&Number.isFinite(v.longitude);if(ok){valid.push(v);const marker=L.marker([v.latitude,v.longitude]).addTo(layer);marker.bindPopup("<b>"+safe(v.name)+"</b><br>"+safe(v.time)+"<br>Скорость: "+safe(v.speed)+" км/ч");}
