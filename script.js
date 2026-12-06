@@ -6,7 +6,7 @@
   const cloud = window.supabase?.createClient(SUPABASE_URL, SUPABASE_KEY);
   const SHARED_FLEET_ID = "00000000-0000-4000-8000-000000000001";
   let cloudTimer = null, cloudBusy = false, cloudReady = false;
-  const VEHICLES = ["СА-01","СА-02","СА-03","СА-04","СА-05","СА-06","СА-07"];
+  const VEHICLES = ["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
   const $ = id => document.getElementById(id);
   const money = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0) + " ₽";
   const qty = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0);
@@ -171,7 +171,7 @@
   $("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");
   $("fuelControlMonth").addEventListener("change",renderFuelControl);
   $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
-  $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин СА-01 — СА-07. Дополнительные карточки можно добавить в следующем обновлении.");
+  $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин Государственные номера. Дополнительные карточки можно добавить в следующем обновлении.");
   function parseNum(x){if(typeof x==="number")return x;let s=String(x??"").replace(/\s/g,"").replace(",",".").replace(/[^\d.-]/g,"");return Number(s)||0;}
   function parseDateCell(v){if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==="number"&&v>20000&&window.XLSX){const d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`;}const s=String(v??"");let m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);if(m){let y=m[3].length===2?"20"+m[3]:m[3];return `${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;}return "";}
   async function readRows(file){if(!file)throw new Error("Сначала выберите Excel-файл.");const buf=await file.arrayBuffer();if(file.name.toLowerCase().endsWith(".csv")){const txt=new TextDecoder("utf-8").decode(buf);return txt.split(/\r?\n/).map(line=>line.split(/[;\t,]/));}if(!window.XLSX)throw new Error("Не загрузилась библиотека чтения Excel. Проверьте подключение к интернету и обновите страницу.");const wb=XLSX.read(buf,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});}
