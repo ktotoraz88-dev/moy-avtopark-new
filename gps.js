@@ -26,8 +26,8 @@ function drawMarkers(){
 }
 function renderFleetOverview(vehicles){
  const total=vehicles.length;
- const moving=vehicles.filter(v=>v.available&&Number.isFinite(Number(v.speed))&&Number(v.speed)>3).length;
- const stopped=vehicles.filter(v=>v.available&&Number.isFinite(Number(v.speed))&&Number(v.speed)<=3).length;
+ const moving=vehicles.filter(v=>v.available&&v.speed!=null&&Number.isFinite(Number(v.speed))&&Number(v.speed)>3).length;
+ const stopped=vehicles.filter(v=>v.available&&v.speed!=null&&Number.isFinite(Number(v.speed))&&Number(v.speed)<=3).length;
  const noSignal=vehicles.filter(v=>!v.available||!Number.isFinite(Number(v.latitude))||!Number.isFinite(Number(v.longitude))).length;
  const withIgnition=vehicles.filter(v=>typeof v.ignitionOn==="boolean"&&v.ignitionOn).length;
  const summary=$("gpsSummary");
