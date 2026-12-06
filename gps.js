@@ -10,10 +10,11 @@ if(error){let detail=error.message;try{const body=await error.context.json();if(
 const vehicles=Array.isArray(data?.vehicles)?data.vehicles:[];if(!vehicles.length)throw new Error("Провайдер вернул пустой список транспорта.");
 initMap();layer.clearLayers();const valid=[];
 $("gpsVehicleList").innerHTML=vehicles.map(v=>{const ok=v.available&&Number.isFinite(v.latitude)&&Number.isFinite(v.longitude);if(ok){valid.push(v);const marker=L.marker([v.latitude,v.longitude]).addTo(layer);marker.bindPopup("<b>"+safe(v.name)+"</b><br>"+safe(v.time)+"<br>Скорость: "+safe(v.speed)+" км/ч");}
-return "<tr><td><b>"+safe(v.name)+"</b></td><td>"+safe(v.time?new Date(v.time).toLocaleString("ru-RU"):"—")+"</td><td>"+(ok?safe(v.speed)+" км/ч":"—")+"</td><td>"+(ok?Number(v.latitude).toFixed(5)+", "+Number(v.longitude).toFixed(5):"—")+"</td><td>"+(ok?'<span class="fuel-status good">GPS получен</span>':'<span class="fuel-status neutral">Нет свежей точки</span>')+"</td></tr>";}).join("");
-if(valid.length){map.fitBounds(L.latLngBounds(valid.map(v=>[v.latitude,v.longitude])).pad(.18),{maxZoom:12});status("Получены координаты: "+valid.length+" из "+vehicles.length+" машин.");}else{map.setView([55.75,37.61],4);status("Транспорт найден, свежие координаты в ответе отсутствуют.",true);}
+const statusCell=ok?'<span class="fuel-status good">GPS получен</span>':'<span class="fuel-status neutral">Нет точки</span><small>'+safe(v.error||v.diagnostic||(v.rawMessageCount!=null?"Сообщений в ответе: "+v.rawMessageCount:"Причина не уточнена"))+'</small>';
+return "<tr><td><b>"+safe(v.name)+"</b></td><td>"+safe(v.time?new Date(v.time).toLocaleString("ru-RU"):"—")+"</td><td>"+(ok?safe(v.speed)+" км/ч":"—")+"</td><td>"+(ok?Number(v.latitude).toFixed(5)+", "+Number(v.longitude).toFixed(5):"—")+"</td><td>"+statusCell+"</td></tr>";}).join("");
+if(valid.length){map.fitBounds(L.latLngBounds(valid.map(v=>[v.latitude,v.longitude])).pad(.18),{maxZoom:12});status("Получены координаты: "+valid.length+" из "+vehicles.length+" машин.");}else{map.setView([55.75,37.61],4);const diag=vehicles.find(v=>v.diagnostic||v.error);status("GPStat ответил, но координат не распознано."+ (diag?" Диагностика: "+(diag.error||diag.diagnostic):""),true);}
 $("gpsUpdated").textContent="Ответ сервера: "+new Date(data.updatedAt||Date.now()).toLocaleString("ru-RU");
-}catch(e){$("gpsVehicleList").innerHTML='<tr><td colspan="5">Данные GPS не получены.</td></tr>';status("Ошибка GPS: "+e.message+" Проверьте код GPS_VIEW_CODE в Supabase и доступ API.",true);}
+}catch(e){$("gpsVehicleList").innerHTML='<tr><td colspan="5">Данные GPS не получены.</td></tr>';status("Ошибка GPS: "+e.message,true);}
 }
 $("gpsRefresh").addEventListener("click",load);
 document.querySelector('[data-page="gps"]').addEventListener("click",()=>{setTimeout(()=>{if(map)map.invalidateSize();else initMap();},120);});
