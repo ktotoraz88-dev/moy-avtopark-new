@@ -5,7 +5,7 @@ const AUTO_REFRESH_MS=15*60*1000;
 function status(s,bad=false){const e=$("gpsMessage");if(e){e.textContent=s;e.className="message"+(bad?" error":"");}}
 function initMap(){if(!window.L||map)return;map=L.map("gpsMap").setView([55.75,37.61],4);L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap"}).addTo(map);layer=L.layerGroup().addTo(map);}
 function safe(v){return String(v??"—").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
-async function load(){if(loading)return;loading=true;status("Запрашиваю актуальные сообщения у GPStat…");$("gpsVehicleList").innerHTML='<tr><td colspan="7">Получение данных…</td></tr>';
+async function load(){if(loading)return;loading=true;lastAttempt=Date.now();status("Запрашиваю актуальные сообщения у GPStat…");$("gpsVehicleList").innerHTML='<tr><td colspan="7">Получение данных…</td></tr>';
 try{const {data,error}=await window.supabase.createClient("https://tmojdzjbjdjsltpbbpbn.supabase.co","sb_publishable_38HFD0PHkhVhTvSiYxMY4Q_AIi7ZNos").functions.invoke("fleet-gps",{body:{}});
 if(error){let detail=error.message;try{const raw=await error.context.text();let body;try{body=JSON.parse(raw)}catch{}if(body?.error)detail+=" — "+body.error;if(body?.providerError)detail+="; ответ GLONASSSoft: "+String(body.providerError).slice(0,400);if(body?.providerErrorStatus!=null)detail+="; ErrorStatus: "+String(body.providerErrorStatus);if(body?.stage)detail+=" (этап: "+body.stage+")";if(body?.responseShape)detail+="; responseShape: "+body.responseShape;if(body?.responsePreview)detail+="; responsePreview: "+JSON.stringify(body.responsePreview).slice(0,900);if(!body)detail+="; raw: "+raw.slice(0,900);}catch(e){detail+="; diagnostics read failed: "+String(e).slice(0,120)}throw new Error(detail);}if(data?.error)throw new Error(data.error);
 const vehicles=Array.isArray(data?.vehicles)?data.vehicles:[];const plateOrder=["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];vehicles.sort((a,b)=>plateOrder.indexOf(a.vehicleNumber||a.name)-plateOrder.indexOf(b.vehicleNumber||b.name));if(typeof window.updateFleetMileageFromGps==="function")window.updateFleetMileageFromGps(vehicles);if(!vehicles.length)throw new Error("Провайдер вернул пустой список транспорта.");
@@ -19,7 +19,8 @@ $("gpsUpdated").textContent="Обновлено: "+new Date(data.updatedAt||Date
 }
 $("gpsRefresh").addEventListener("click",load);
 document.querySelector('[data-page="gps"]').addEventListener("click",()=>{setTimeout(()=>{if(map)map.invalidateSize();else initMap();if(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS)load();},120);});
-setInterval(()=>{const page=$("page-gps");if(page&&page.classList.contains("active")&&!document.hidden&&(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS))load();},15000);
-document.addEventListener("visibilitychange",()=>{const page=$("page-gps");if(!document.hidden&&page&&page.classList.contains("active")&&(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS))load();});
-const initialGpsPage=$("page-gps");if(initialGpsPage&&initialGpsPage.classList.contains("active"))setTimeout(load,300);
+let lastAttempt=0;
+setInterval(()=>{if(!document.hidden&&(!lastAttempt||Date.now()-lastAttempt>=AUTO_REFRESH_MS))load();},15000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!lastAttempt||Date.now()-lastAttempt>=AUTO_REFRESH_MS))load();});
+setTimeout(load,1000);
 })();
