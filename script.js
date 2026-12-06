@@ -353,6 +353,8 @@
   ["fuelVehicle","fineVehicle","manualFineVehicle","financeVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle"].forEach(options);
   options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
   $("fuelVehicle").value=selectedVehicle;$("fineVehicle").value=selectedVehicle;$("manualFineVehicle").value=selectedVehicle;
+  $("fuelVehicle").addEventListener("change",()=>{renderTables();renderSummaries();});
+  $("fineVehicle").addEventListener("change",()=>{renderTables();renderSummaries();});
   ["manualFineDate","financeDate","repairDate","dailyReportDate","driverPayDate","unexpectedDate"].forEach(id=>$(id).value=todayISO());
   $("dailyReportDate").addEventListener("change",renderDailyReport);
   $("monthlyReportMonth").value=currentMonth();$("monthlyReportMonth").addEventListener("change",renderMonthlyReport);$("exportMonthlyReport").onclick=exportMonthlyReport;
