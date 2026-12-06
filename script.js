@@ -102,7 +102,7 @@
       cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
       cardStat("Финансовый результат",money(income-expenses),"Доходы минус учтённые расходы","↗")
     ].join("");
-    $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Нет данных GPS"}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v))}</span></div>`).join("");
+    $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Нет данных GPS"}${db.vehicles.find(x=>x.number===v)?.ignitionOn===true?" · зажигание включено":db.vehicles.find(x=>x.number===v)?.ignitionOn===false?" · зажигание выключено":""}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v))}</span></div>`).join("");
     const recent=[...db.fuel.map(x=>({...x,label:"Топливо"})),...db.fines.map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия"})),...db.finance.map(x=>({...x,label:x.type==="income"?"Доход":"Расход"})),...db.repairs.map(x=>({...x,label:"Ремонт"}))].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6);
     $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
   }
@@ -181,8 +181,8 @@
       if(item.fuelConsumption!=null&&Number.isFinite(Number(item.fuelConsumption))&&Number(item.fuelConsumption)>=0){vehicle.fuelConsumption=Number(item.fuelConsumption);vehicle.fuelConsumptionUnit=item.fuelConsumptionUnit||"";vehicle.fuelConsumptionUpdatedAt=new Date().toISOString();changed++;}
       if(typeof item.ignitionOn==="boolean"){vehicle.ignitionOn=item.ignitionOn;vehicle.ignitionUpdatedAt=new Date().toISOString();changed++;}
       if(item.available){
-        const speed=Number(item.speed);
-        vehicle.status=Number.isFinite(speed)&&speed>3?"Движется":"Стоит";
+        const speed=item.speed==null?NaN:Number(item.speed);
+        vehicle.status=Number.isFinite(speed)?(speed>3?"Движется":"Стоит"):"Нет данных о скорости";
         vehicle.gpsStatusUpdatedAt=new Date().toISOString();
         vehicle.gpsSpeed=Number.isFinite(speed)?speed:null;
         changed++;
