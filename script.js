@@ -317,10 +317,16 @@
     if(!joined.trim())return null;
     const dateCell=row.find(c=>parseDateCell(c));const date=parseDateCell(dateCell);if(!date)return null;
     const isCommission=/комисс|комиссия/.test(joined),isFine=/штраф/.test(joined);if(!isCommission&&!isFine)return null;
-    const nums=row.map(parseNum).filter(n=>n>0);
+    // Skip the date and reference/receipt codes: e.g. [1005/3] must not
+    // become 10053 and override the actual amount (562,50) earlier in the row.
+    const nums=row.filter(c=>{
+      const text=String(c??"").trim();
+      if(!text||parseDateCell(c))return false;
+      if(/^\[.*\]$/.test(text)||/^\d+\s*\/\s*\d+$/.test(text))return false;
+      return parseNum(c)>0;
+    }).map(parseNum);
     if(!nums.length)return null;
-    let amount=nums[nums.length-1];
-    if(amount>10000000)amount=nums[nums.length-2]||0;
+    const amount=nums[nums.length-1];
     if(amount<=0)return null;
     const desc=row.map(c=>String(c??"").trim()).filter(Boolean).filter(s=>!parseDateCell(s)).join(" · ");
     // The operator imports one file per vehicle. The selected vehicle is authoritative:
