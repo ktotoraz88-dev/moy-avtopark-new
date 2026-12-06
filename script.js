@@ -235,6 +235,37 @@
   function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
   document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const m=e.target.closest("[data-delete-maintenance]");if(m){db.maintenancePlans.splice(Number(m.dataset.deleteMaintenance),1);save();}const pay=e.target.closest("[data-pay-driver]");if(pay){const driver=db.drivers[Number(pay.dataset.payDriver)];if(driver){const amount=Number(driver.salary)||0;if(amount<=0){toast("Сначала укажите оклад водителя.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:driver.vehicle,type:"expense",category:"Зарплата водителя",amount,date:$("driverPayDate").value||todayISO(),description:driver.name});save();toast("Зарплата добавлена в расходы.");}}const d=e.target.closest("[data-delete-driver]");if(d){const removed=db.drivers[Number(d.dataset.deleteDriver)];if(removed){const v=db.vehicles.find(x=>x.number===removed.vehicle);if(v&&v.assignedDriver===removed.name)delete v.assignedDriver;}db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const rec=e.target.closest("[data-delete-record]");if(rec){const kind=rec.dataset.deleteRecord,index=Number(rec.dataset.recordIndex);if(["fuel","fines","finance","repairs"].includes(kind)&&Number.isInteger(index)&&index>=0&&index<db[kind].length){if(window.confirm("Удалить эту запись?")){db[kind].splice(index,1);save();toast("Запись удалена.");}}}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}});
+
+  function bulkDeleteMatches(record, vehicle, period, dateValue){
+    if(record.vehicle!==vehicle)return false;
+    if(period==="all")return true;
+    const date=String(record.date||"");
+    return period==="day"?date===dateValue:date.slice(0,7)===dateValue;
+  }
+  function updateBulkDeletePeriod(){
+    const period=$("bulkDeletePeriod").value;
+    $("bulkDeleteMonthWrap").hidden=period!=="month";
+    $("bulkDeleteDayWrap").hidden=period!=="day";
+  }
+  $("bulkDeletePeriod").addEventListener("change",updateBulkDeletePeriod);
+  $("bulkDeleteRecords").addEventListener("click",()=>{
+    const vehicle=$("bulkDeleteVehicle").value||selectedVehicle;
+    const period=$("bulkDeletePeriod").value;
+    const dateValue=period==="month"?$("bulkDeleteMonth").value:period==="day"?$("bulkDeleteDay").value:"";
+    if(period!=="all"&&!dateValue){toast(period==="month"?"Выберите месяц.":"Выберите день.");return;}
+    const kinds=["fuel","fines","finance","repairs","trips"];
+    const counts={};let totalCount=0;
+    for(const kind of kinds){counts[kind]=db[kind].filter(x=>bulkDeleteMatches(x,vehicle,period,dateValue)).length;totalCount+=counts[kind];}
+    if(!totalCount){$("bulkDeleteMessage").textContent="За выбранный период записей для этой машины нет.";return;}
+    const periodLabel=period==="all"?"за всё время":period==="month"?"за "+dateValue:"за "+dateRu(dateValue);
+    const breakdown=["Топливо: "+counts.fuel,"Штрафы и комиссии: "+counts.fines,"Финансы: "+counts.finance,"Ремонты: "+counts.repairs,"Рейсы: "+counts.trips].join("\n");
+    if(!window.confirm("Удалить "+totalCount+" записей машины "+vehicle+" "+periodLabel+"?\n\n"+breakdown+"\n\nОтменить это действие после синхронизации будет нельзя."))return;
+    for(const kind of kinds)db[kind]=db[kind].filter(x=>!bulkDeleteMatches(x,vehicle,period,dateValue));
+    save();
+    $("bulkDeleteMessage").textContent="Удалено записей: "+totalCount+" ("+breakdown.replace(/\n/g," · ")+").";
+    toast("Записи машины за период удалены.");
+  });
+
   $("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");
   $("addTrip").onclick=()=>{
     const trip={id:crypto.randomUUID(),date:$("tripDate").value||todayISO(),vehicle:$("tripVehicle").value,driver:$("tripDriver").value.trim(),cargo:$("tripCargo").value.trim(),from:$("tripFrom").value.trim(),to:$("tripTo").value.trim(),mileage:Number($("tripMileage").value||0),amount:Number($("tripAmount").value||0),note:$("tripNote").value.trim()};
@@ -305,6 +336,7 @@
   $("exportReport").onclick=()=>{const rows=[["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"],...VEHICLES.map(v=>{const income=sumFin(v,"income"),expenses=sumFin(v,"expense")+sumFuel(v)+sumFine(v)+sumRepair(v);return [v,total(vFuel(v),x=>x.quantity),sumFuel(v),sumFine(v,"fine"),sumFine(v,"commission"),sumRepair(v),income,expenses,income-expenses];})];downloadCSV("otchet-avtopark.csv",rows);};
   // Selectors and defaults
   ["fuelVehicle","fineVehicle","manualFineVehicle","financeVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle"].forEach(options);
+  options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
   $("fuelVehicle").value=selectedVehicle;$("fineVehicle").value=selectedVehicle;$("manualFineVehicle").value=selectedVehicle;
   ["manualFineDate","financeDate","repairDate","dailyReportDate","driverPayDate","unexpectedDate"].forEach(id=>$(id).value=todayISO());
   $("dailyReportDate").addEventListener("change",renderDailyReport);
