@@ -62,6 +62,37 @@ function renderFleetOverview(vehicles){
  const updated=$("gpsFleetUpdated");
  if(updated)updated.textContent="Данные: "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+" · зажигание включено: "+withIgnition;
 }
+const GPS_EVENTS_KEY="moyAvtoparkGpsEventsV1";
+const GPS_STATE_KEY="moyAvtoparkGpsStateV1";
+function readGpsEvents(){try{const x=JSON.parse(localStorage.getItem(GPS_EVENTS_KEY)||"[]");return Array.isArray(x)?x:[];}catch{return [];}}
+function renderGpsEvents(){
+ const el=$("gpsEventsList");if(!el)return;
+ const events=readGpsEvents();
+ el.innerHTML=events.length?events.slice(0,40).map(e=>'<div class="recent-item"><div><b>'+safe(e.plate)+' · '+safe(e.title)+'</b><small>'+safe(e.detail)+' · '+safe(new Date(e.at).toLocaleString("ru-RU"))+'</small></div></div>').join(""):'<div class="empty-state">Пока нет изменений. Журнал начнёт заполняться при смене статусов.</div>';
+}
+function recordGpsEvents(vehicles){
+ let previous={};try{previous=JSON.parse(localStorage.getItem(GPS_STATE_KEY)||"{}")||{};}catch{}
+ const events=readGpsEvents(), now=new Date().toISOString();
+ for(const v of vehicles){
+  const plate=String(v.vehicleNumber||v.name||"Без номера");
+  const valid=!!v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude));
+  const speed=v.speed==null?null:Number(v.speed);
+  const movement=!valid?"Нет GPS":!Number.isFinite(speed)?"Нет данных о скорости":speed>3?"Движется":"Стоит";
+  const ignition=typeof v.ignitionOn==="boolean"?v.ignitionOn:null;
+  const old=previous[plate];
+  if(old){
+   if(old.movement!==movement)events.unshift({plate,title:"Изменение движения",detail:old.movement+" → "+movement,at:now});
+   if(old.ignition!==ignition&&ignition!==null)events.unshift({plate,title:"Зажигание",detail:ignition?"Включено":"Выключено",at:now});
+   if(old.valid!==valid)events.unshift({plate,title:valid?"GPS восстановлен":"Потеря GPS-сигнала",detail:valid?"Координаты снова получены":"Нет актуальных координат",at:now});
+  }
+  previous[plate]={movement,ignition,valid};
+ }
+ try{localStorage.setItem(GPS_STATE_KEY,JSON.stringify(previous));localStorage.setItem(GPS_EVENTS_KEY,JSON.stringify(events.slice(0,200)));}catch{}
+ renderGpsEvents();
+}
+const clearEventsButton=$("clearGpsEvents");
+if(clearEventsButton)clearEventsButton.addEventListener("click",()=>{localStorage.removeItem(GPS_EVENTS_KEY);renderGpsEvents();});
+renderGpsEvents();
 function renderRows(vehicles){
  $("gpsVehicleList").innerHTML=vehicles.map(v=>{
   const ok=v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude));
@@ -84,7 +115,7 @@ async function load(){
   if(!vehicles.length)throw new Error("GPStat вернул пустой список машин.");
   const order=["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
   vehicles.sort((a,b)=>{const ai=order.indexOf(a.vehicleNumber||a.name),bi=order.indexOf(b.vehicleNumber||b.name);return (ai<0?99:ai)-(bi<0?99:bi);});
-  lastVehicles=vehicles;renderRows(vehicles);renderFleetOverview(vehicles);
+  lastVehicles=vehicles;recordGpsEvents(vehicles);renderRows(vehicles);renderFleetOverview(vehicles);
   if(typeof window.updateFleetMileageFromGps==="function")window.updateFleetMileageFromGps(vehicles);
   if(gpsPageVisible())drawMarkers();
   const valid=vehicles.filter(v=>v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))).length;
