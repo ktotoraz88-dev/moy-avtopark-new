@@ -46,7 +46,19 @@
       </section>
       <section class="page" id="page-fleet">
         <div class="section-toolbar"><div><h2>Ваш автопарк</h2><p>Выберите машину, чтобы посмотреть её операции и загрузить отчёты.</p></div><button class="btn btn-primary" id="addVehicle">+ Добавить машину</button></div>
-        <div class="vehicle-grid" id="vehicleGrid"></div><div class="panel vehicle-detail" id="vehicleDetail"><div class="empty-state">Выберите машину в списке выше.</div></div><div class="panel manual-panel bulk-delete-panel"><h3>Массовое удаление записей машины</h3><p>Удалит операции только у выбранного автомобиля и за указанный период.</p><div class="form-grid"><label>Машина<select id="bulkDeleteVehicle"></select></label><label>Период<select id="bulkDeletePeriod"><option value="month">За месяц</option><option value="day">За день</option><option value="all">За всё время</option></select></label><label id="bulkDeleteMonthWrap">Месяц<input type="month" id="bulkDeleteMonth"></label><label id="bulkDeleteDayWrap" hidden>День<input type="date" id="bulkDeleteDay"></label></div><div class="help">Удаляются топливо, штрафы и комиссии, финансовые операции, ремонты и рейсы. Настройки планового ТО и карточка водителя сохраняются.</div><button class="btn btn-danger" id="bulkDeleteRecords">Удалить записи за период</button><div id="bulkDeleteMessage" class="message" aria-live="polite"></div></div>
+        <div class="vehicle-grid" id="vehicleGrid"></div><div class="panel vehicle-detail" id="vehicleDetail"><div class="empty-state">Выберите машину в списке выше.</div></div><div class="panel manual-panel bulk-delete-panel">
+          <h3>Массовое удаление записей машины</h3>
+          <p>Удалит все выбранные ниже операции только у выбранного автомобиля и только за указанный период.</p>
+          <div class="form-grid">
+            <label>Машина<select id="bulkDeleteVehicle"></select></label>
+            <label>Период<select id="bulkDeletePeriod"><option value="month">За месяц</option><option value="day">За день</option><option value="all">За всё время</option></select></label>
+            <label id="bulkDeleteMonthWrap">Месяц<input type="month" id="bulkDeleteMonth"></label>
+            <label id="bulkDeleteDayWrap" hidden>День<input type="date" id="bulkDeleteDay"></label>
+          </div>
+          <div class="help">Будут удалены записи: топливо, штрафы и комиссии, финансовые операции, ремонты и рейсы. Настройки планового ТО и карточка водителя останутся без изменений.</div>
+          <button class="btn btn-danger" id="bulkDeleteRecords">Удалить записи за период</button>
+          <div id="bulkDeleteMessage" class="message" aria-live="polite"></div>
+        </div>
       </section>
       <section class="page" id="page-fuel">
         <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для выбранной машины.</p></div></div>
@@ -88,8 +100,8 @@
         <div class="stats-grid compact" id="tripStats"></div>
         <div class="panel"><div class="panel-head"><h3>Список рейсов</h3></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Водитель</th><th>Груз</th><th>Откуда</th><th>Куда</th><th>Км</th><th>Оплата</th><th></th></tr></thead><tbody id="tripTable"></tbody></table></div></div>
       </section>
-      <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по каждой машине.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="panel"><div class="panel-head"><div><h3>Общий отчёт по автопарку</h3><p>Итог за всё время по всем машинам</p></div></div><div class="stats-grid compact" id="overallReportStats"></div></div><div class="panel"><div class="panel-head"><div><h3>Ежедневный отчёт</h3><p>Сводка по операциям, внесённым за выбранный день</p></div><label>Дата<input type="date" id="dailyReportDate"></label></div><div class="stats-grid compact" id="dailyReportStats"></div><div id="dailyReportDetails" class="recent-list"></div><button class="btn btn-ghost" id="exportDailyReport">Скачать отчёт за день CSV</button></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
+      <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Доходы, расходы и чистая прибыль всего автопарка.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="panel"><div class="panel-head"><div><h3>Ежедневный отчёт</h3><p>Финансовый итог за выбранный день</p></div><label>Дата<input type="date" id="dailyReportDate"></label></div><div id="dailyReportStats"></div><div id="dailyReportDetails" class="recent-list"></div><button class="btn btn-ghost" id="exportDailyReport">Скачать отчёт за день CSV</button></div><div class="panel"><div class="panel-head"><div><h3>Месячный отчёт</h3><p>Сводка за месяц по всем машинам</p></div><label>Месяц<input type="month" id="monthlyReportMonth"></label></div><div id="monthlyReportStats"></div><button class="btn btn-ghost" id="exportMonthlyReport">Скачать отчёт за месяц CSV</button></div><div class="panel"><div class="panel-head"><div><h3>Общий итог по автопарку</h3><p>За всё время · все машины</p></div></div><div id="overallReportStats"></div></div><div class="panel"><div class="panel-head"><h3>Детализация по машинам</h3></div><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
       <footer>Мой автопарк · <span id="footerYear"></span></footer>
     </main>
-  </div><div class="toast" id="toast"></div><script src="script.js?v=18"></script><script src="gps.js?v=14"></script>
+  </div><div class="toast" id="toast"></div><script src="script.js?v=19"></script><script src="gps.js?v=14"></script>
 </body></html>
