@@ -12,7 +12,7 @@
   const qty = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0);
   const todayISO = () => new Date().toISOString().slice(0,10);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const blank = () => ({vehicles:VEHICLES.map(number=>({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0})),fuel:[],fines:[],finance:[],drivers:[],repairs:[],trips:[],fuelNorms:{},monthlyMileage:{}});
+  const blank = () => ({vehicles:VEHICLES.map(number=>({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0})),fuel:[],fines:[],finance:[],drivers:[],repairs:[],trips:[],maintenancePlans:[],engineHours:[],fuelNorms:{},monthlyMileage:{}});
   let db;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null") || blank(); } catch { db = blank(); }
   const LEGACY_VEHICLE_NAMES = {"СА-01":"М232ОТ716","СА-02":"М243ОТ716","СА-03":"М852ОХ716","СА-04":"М874ОХ716","СА-05":"М903ОХ716","СА-06":"Х033ТЕ716","СА-07":"Х561ТВ716"};
@@ -29,9 +29,11 @@
     return value;
   }
   migrateVehicleNames(db);
-  for (const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips"]) if (!Array.isArray(db[k])) db[k]=[];
+  for (const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips","maintenancePlans","engineHours"]) if (!Array.isArray(db[k])) db[k]=[];
   if (!db.fuelNorms || typeof db.fuelNorms !== "object") db.fuelNorms={};
   if (!db.monthlyMileage || typeof db.monthlyMileage !== "object") db.monthlyMileage={};
+  if (!Array.isArray(db.maintenancePlans)) db.maintenancePlans=[];
+  if (!Array.isArray(db.engineHours)) db.engineHours=[];
   if (!Array.isArray(db.trips)) db.trips=[];
   VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
   let selectedVehicle = VEHICLES[0];
@@ -66,9 +68,11 @@
       if(data?.data && typeof data.data==="object"){
         db=data.data;
         migrateVehicleNames(db);
-        for(const k of ["vehicles","fuel","fines","finance","drivers","repairs"])if(!Array.isArray(db[k]))db[k]=[];
+        for(const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips","maintenancePlans","engineHours"])if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
         if(!db.monthlyMileage||typeof db.monthlyMileage!=="object")db.monthlyMileage={};
+        if(!Array.isArray(db.maintenancePlans))db.maintenancePlans=[];
+        if(!Array.isArray(db.engineHours))db.engineHours=[];
         if(!Array.isArray(db.trips))db.trips=[];
         VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
         localStorage.setItem(KEY,JSON.stringify(db));
@@ -127,6 +131,8 @@
     $("financeTable").innerHTML=db.finance.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${x.type==="income"?"Доход":"Расход"}</td><td>${esc(x.category)}</td><td>${money(x.amount)}</td><td>${esc(x.description||"—")}</td></tr>`).join("")||'<tr><td colspan="6">Пока нет операций</td></tr>';
     $("repairTable").innerHTML=db.repairs.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.title)}</td><td>${money(x.amount)}</td><td>${esc(x.description||"—")}</td></tr>`).join("")||'<tr><td colspan="5">Пока нет ремонтов</td></tr>';
     $("driverTable").innerHTML=db.drivers.map((x,i)=>`<tr><td>${esc(x.name)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.phone||"—")}</td><td>${esc(x.status)}</td><td><button class="text-btn" data-delete-driver="${i}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="5">Водители ещё не добавлены</td></tr>';
+    $("maintenanceTable").innerHTML=db.maintenancePlans.map((p,i)=>{const mileage=Number(db.vehicles.find(v=>v.number===p.vehicle)?.mileage)||0,due=Number(p.lastKm)+Number(p.intervalKm),left=due-mileage,state=mileage<=0?"Нет пробега":left<=0?"Просрочено":left<=500?"Скоро":"В норме";return '<tr><td>'+esc(p.vehicle)+'</td><td>'+esc(p.title)+'</td><td>'+qty(due)+'</td><td>'+ (mileage>0?qty(left):"—")+'</td><td>'+state+'</td><td><button class="text-btn" data-delete-maintenance="'+i+'">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="6">График ТО ещё не задан</td></tr>';
+    $("hoursTable").innerHTML=db.engineHours.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>'<tr><td>'+dateRu(x.date)+'</td><td>'+esc(x.vehicle)+'</td><td>'+qty(x.hours)+' ч</td><td>'+esc(x.note||"—")+'</td></tr>').join("")||'<tr><td colspan="4">Показаний пока нет</td></tr>';
     $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.driver||"—")}</td><td>${esc(x.cargo||"—")}</td><td>${esc(x.from||"—")}</td><td>${esc(x.to||"—")}</td><td>${x.mileage?qty(x.mileage):"—"}</td><td>${x.amount?money(x.amount):"—"}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="9">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
     $("tripStats").innerHTML=[cardStat("Всего рейсов",db.trips.length,"Все внесённые поездки","⇄"),cardStat("Пробег по рейсам",qty(total(db.trips,x=>x.mileage))+" км","Сумма указанного пробега","↗"),cardStat("Оплата за рейсы",money(total(db.trips,x=>x.amount)),"Сумма указанной оплаты","₽")].join("");
   }
@@ -168,7 +174,36 @@
     renderFuelControl();
     $("reportTable").innerHTML=VEHICLES.map(v=>{const inc=sumFin(v,"income"),exp=sumFin(v,"expense"),fuelCost=sumFuel(v),fine=sumFine(v,"fine"),commission=sumFine(v,"commission"),repair=sumRepair(v),allExp=exp+fuelCost+fine+commission+repair;return `<tr><td><b>${v}</b></td><td>${qty(total(vFuel(v),x=>x.quantity))}</td><td>${money(fuelCost)}</td><td>${money(fine)}</td><td>${money(commission)}</td><td>${money(repair)}</td><td>${money(inc)}</td><td>${money(allExp)}</td><td class="${inc-allExp>=0?"positive":"negative"}">${money(inc-allExp)}</td></tr>`;}).join("");
   }
-  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();}
+  function renderFleetAlerts(){
+    const alerts=[];
+    for(const v of db.vehicles){
+      if(v.status==="Нет связи GPS")alerts.push({title:v.number+" · нет связи GPS",detail:"Проверьте передачу данных терминала."});
+    }
+    for(const p of db.maintenancePlans){
+      const mileage=Number(db.vehicles.find(v=>v.number===p.vehicle)?.mileage)||0;
+      if(mileage>0){const left=Number(p.lastKm)+Number(p.intervalKm)-mileage;if(left<=500)alerts.push({title:p.vehicle+" · ТО: "+p.title,detail:left<=0?"Пробег обслуживания превышен на "+qty(-left)+" км.":"До обслуживания осталось "+qty(left)+" км."});}
+    }
+    const el=$("fleetAlerts");if(el)el.innerHTML=alerts.length?alerts.map(a=>'<div class="recent-item"><div><b>'+esc(a.title)+'</b><small>'+esc(a.detail)+'</small></div></div>').join(""):'<div class="empty-state">Срочных уведомлений нет.</div>';
+    const count=$("fleetAlertCount");if(count)count.textContent="Уведомлений: "+alerts.length;
+  }
+  function renderDailyReport(){
+    const date=$("dailyReportDate")?.value||todayISO();
+    const trips=db.trips.filter(x=>x.date===date),fuel=db.fuel.filter(x=>x.date===date),fines=db.fines.filter(x=>x.date===date),finance=db.finance.filter(x=>x.date===date),repairs=db.repairs.filter(x=>x.date===date);
+    const income=total(finance.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount);
+    const expense=total(finance.filter(x=>x.type==="expense"),x=>x.amount)+total(fuel,x=>x.amount)+total(fines,x=>x.amount)+total(repairs,x=>x.amount);
+    const stats=$("dailyReportStats");if(stats)stats.innerHTML=[cardStat("Рейсы",trips.length,"За выбранный день","⇄"),cardStat("Пробег по рейсам",qty(total(trips,x=>x.mileage))+" км","Внесённый пробег","↗"),cardStat("Топливо",money(total(fuel,x=>x.amount)),qty(total(fuel,x=>x.quantity))+" л","⛽"),cardStat("Финансовый итог",money(income-expense),"По внесённым операциям","₽")].join("");
+    const details=$("dailyReportDetails");if(details)details.innerHTML='<div class="recent-item"><div><b>Операции за '+dateRu(date)+'</b><small>Штрафы и комиссии: '+fines.length+' · ремонты: '+repairs.length+' · финансовые записи: '+finance.length+'</small></div></div>';
+  }
+  function exportDailyReport(){
+    const date=$("dailyReportDate").value||todayISO(),rows=[["Раздел","Машина","Описание","Количество","Сумма, ₽"]];
+    for(const x of db.trips.filter(x=>x.date===date))rows.push(["Рейс",x.vehicle,(x.from||"")+" — "+(x.to||""),x.mileage,x.amount]);
+    for(const x of db.fuel.filter(x=>x.date===date))rows.push(["Топливо",x.vehicle,x.product,x.quantity,x.amount]);
+    for(const x of db.fines.filter(x=>x.date===date))rows.push([x.type==="fine"?"Штраф":"Комиссия",x.vehicle,x.description,"",x.amount]);
+    for(const x of db.finance.filter(x=>x.date===date))rows.push([x.type==="income"?"Доход":"Расход",x.vehicle,x.category,"",x.amount]);
+    for(const x of db.repairs.filter(x=>x.date===date))rows.push(["Ремонт",x.vehicle,x.title,"",x.amount]);
+    downloadCSV("otchet-"+date+".csv",rows);
+  }
+  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();renderFleetAlerts();renderDailyReport();}
   window.updateFleetMileageFromGps = function(records){
     if(!Array.isArray(records)||!records.length)return 0;
     let changed=0;
@@ -200,7 +235,7 @@
   };
   function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
-  document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const d=e.target.closest("[data-delete-driver]");if(d){db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}});
+  document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const m=e.target.closest("[data-delete-maintenance]");if(m){db.maintenancePlans.splice(Number(m.dataset.deleteMaintenance),1);save();}const d=e.target.closest("[data-delete-driver]");if(d){const removed=db.drivers[Number(d.dataset.deleteDriver)];if(removed){const v=db.vehicles.find(x=>x.number===removed.vehicle);if(v&&v.assignedDriver===removed.name)delete v.assignedDriver;}db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}});
   $("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");
   $("addTrip").onclick=()=>{
     const trip={id:crypto.randomUUID(),date:$("tripDate").value||todayISO(),vehicle:$("tripVehicle").value,driver:$("tripDriver").value.trim(),cargo:$("tripCargo").value.trim(),from:$("tripFrom").value.trim(),to:$("tripTo").value.trim(),mileage:Number($("tripMileage").value||0),amount:Number($("tripAmount").value||0),note:$("tripNote").value.trim()};
@@ -208,7 +243,11 @@
     if(trip.mileage<0||trip.amount<0||!Number.isFinite(trip.mileage)||!Number.isFinite(trip.amount)){ $("tripMessage").textContent="Проверьте пробег и оплату.";return; }
     db.trips.push(trip);save();
     ["tripDriver","tripCargo","tripFrom","tripTo","tripMileage","tripAmount","tripNote"].forEach(id=>$(id).value="");
-    $("tripDate").value=todayISO();$("tripMessage").textContent="Рейс сохранён.";toast("Рейс добавлен.");
+    $("tripDate").value=todayISO();
+  $("tripVehicle").addEventListener("change",()=>{const d=db.drivers.find(x=>x.vehicle===$("tripVehicle").value&&x.status==="Работает");$("tripDriver").value=d?.name||"";});
+  $("driverVehicle").addEventListener("change",()=>{const d=db.drivers.find(x=>x.vehicle===$("driverVehicle").value);if(d){$("driverName").value=d.name;$("driverPhone").value=d.phone||"";$("driverStatus").value=d.status||"Работает";}});
+  $("maintenanceVehicle").value=selectedVehicle;$("hoursVehicle").value=selectedVehicle;$("maintenanceLastKm").placeholder="Текущий GPS-пробег: "+(db.vehicles.find(v=>v.number===selectedVehicle)?.mileage||"нет данных");
+  $("tripMessage").textContent="Рейс сохранён.";toast("Рейс добавлен.");
   };
   $("fuelControlMonth").addEventListener("change",renderFuelControl);
   $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
@@ -257,7 +296,9 @@
   $("importFines").onclick=async()=>{const msg=$("fineImportMessage");msg.className="message";msg.textContent="Читаю файл…";try{const rows=await readRows($("fineFile").files[0]);const parsed=rows.map(fineRow).filter(Boolean);let added=0;for(const x of parsed)if(!duplicate(db.fines,x)){db.fines.push(x);added++;}save();msg.textContent=`Найдено строк со штрафами/комиссиями: ${parsed.length}. Добавлено: ${added}. Дубли пропущены. Машина: ${$("fineVehicle").value}. Проверьте суммы в таблице.`;if(!parsed.length){msg.className="message error";msg.textContent="Не удалось распознать строки штрафов. Для точной настройки нужен исходный Excel-файл или снимок заголовков и нескольких строк."}}catch(e){msg.className="message error";msg.textContent=e.message;}};
   $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value);if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle:$("manualFineVehicle").value,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:$("manualFineDescription").value});save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена.");};
   $("addFinance").onclick=()=>{const amount=parseNum($("financeAmount").value),category=$("financeCategory").value.trim();if(amount<=0||!category){toast("Заполните категорию и сумму.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:$("financeVehicle").value,type:$("financeType").value,category,amount,date:$("financeDate").value||todayISO(),description:$("financeDescription").value});save();$("financeAmount").value="";$("financeCategory").value="";$("financeDescription").value="";toast("Финансовая операция сохранена.");};
-  $("addDriver").onclick=()=>{const name=$("driverName").value.trim();if(!name){toast("Введите ФИО водителя.");return;}db.drivers.push({name,vehicle:$("driverVehicle").value,phone:$("driverPhone").value,status:$("driverStatus").value});save();$("driverName").value="";$("driverPhone").value="";toast("Водитель добавлен.");};
+  $("addDriver").onclick=()=>{const name=$("driverName").value.trim();if(!name){toast("Введите ФИО водителя.");return;}const vehicleNumber=$("driverVehicle").value;db.drivers=db.drivers.filter(d=>d.vehicle!==vehicleNumber);db.drivers.push({name,vehicle:vehicleNumber,phone:$("driverPhone").value,status:$("driverStatus").value});const assigned=db.vehicles.find(v=>v.number===vehicleNumber);if(assigned)assigned.assignedDriver=name;save();$("driverName").value="";$("driverPhone").value="";toast("Водитель добавлен.");};
+  $("addMaintenance").onclick=()=>{const title=$("maintenanceTitle").value.trim(),interval=parseNum($("maintenanceInterval").value),lastKm=parseNum($("maintenanceLastKm").value);if(!title||interval<=0){toast("Укажите работу и интервал ТО.");return;}const vehicle=$("maintenanceVehicle").value;db.maintenancePlans=db.maintenancePlans.filter(p=>!(p.vehicle===vehicle&&p.title.toLowerCase()===title.toLowerCase()));db.maintenancePlans.push({vehicle,title,intervalKm:interval,lastKm});save();$("maintenanceTitle").value="";$("maintenanceInterval").value="";$("maintenanceLastKm").value="";toast("График ТО сохранён.");};
+  $("addEngineHours").onclick=()=>{const hours=parseNum($("hoursValue").value);if(!Number.isFinite(hours)||hours<0){toast("Введите корректное показание моточасов.");return;}const vehicle=$("hoursVehicle").value,date=$("hoursDate").value||todayISO();const previous=db.engineHours.filter(x=>x.vehicle===vehicle).sort((a,b)=>(b.date||"").localeCompare(a.date||""))[0];if(previous&&hours<Number(previous.hours)){toast("Новое показание меньше предыдущего. Проверьте ввод.");return;}db.engineHours.push({vehicle,date,hours,note:$("hoursNote").value});const v=db.vehicles.find(x=>x.number===vehicle);if(v)v.engineHours=hours;save();$("hoursValue").value="";$("hoursNote").value="";toast("Показание моточасов сохранено.");};
   $("addRepair").onclick=()=>{const title=$("repairTitle").value.trim(),amount=parseNum($("repairAmount").value);if(!title){toast("Укажите вид работ.");return;}db.repairs.push({vehicle:$("repairVehicle").value,date:$("repairDate").value||todayISO(),title,amount,description:$("repairDescription").value});save();$("repairTitle").value="";$("repairAmount").value="";$("repairDescription").value="";toast("Ремонт добавлен.");};
   function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
   function exportRows(type){let rows=[];if(type==="fuel"){rows=[["Дата","Машина","Топливо","Литры","Цена за литр","Сумма","АЗС"],...db.fuel.map(x=>[x.date,x.vehicle,x.product,x.quantity,x.unitPrice,x.amount,x.station])];}else if(type==="fines"){rows=[["Дата","Машина","Тип","Сумма","Описание"],...db.fines.map(x=>[x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.amount,x.description])];}else if(type==="finance"){rows=[["Дата","Машина","Тип","Категория","Сумма","Комментарий"],...db.finance.map(x=>[x.date,x.vehicle,x.type,x.category,x.amount,x.description])];}else if(type==="repairs"){rows=[["Дата","Машина","Работы","Стоимость","Комментарий"],...db.repairs.map(x=>[x.date,x.vehicle,x.title,x.amount,x.description])];}else if(type==="trips"){rows=[["Дата","Машина","Водитель","Груз","Откуда","Куда","Пробег, км","Оплата, ₽","Комментарий"],...db.trips.map(x=>[x.date,x.vehicle,x.driver,x.cargo,x.from,x.to,x.mileage,x.amount,x.note])];}downloadCSV(type+".csv",rows);}
@@ -265,9 +306,11 @@
   $("exportAll").onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="moy-avtopark-backup.json";a.click();URL.revokeObjectURL(a.href);};
   $("exportReport").onclick=()=>{const rows=[["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"],...VEHICLES.map(v=>{const income=sumFin(v,"income"),expenses=sumFin(v,"expense")+sumFuel(v)+sumFine(v)+sumRepair(v);return [v,total(vFuel(v),x=>x.quantity),sumFuel(v),sumFine(v,"fine"),sumFine(v,"commission"),sumRepair(v),income,expenses,income-expenses];})];downloadCSV("otchet-avtopark.csv",rows);};
   // Selectors and defaults
-  ["fuelVehicle","fineVehicle","manualFineVehicle","financeVehicle","driverVehicle","repairVehicle","tripVehicle"].forEach(options);
+  ["fuelVehicle","fineVehicle","manualFineVehicle","financeVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","hoursVehicle"].forEach(options);
   $("fuelVehicle").value=selectedVehicle;$("fineVehicle").value=selectedVehicle;$("manualFineVehicle").value=selectedVehicle;
-  ["manualFineDate","financeDate","repairDate"].forEach(id=>$(id).value=todayISO());
+  ["manualFineDate","financeDate","repairDate","hoursDate","dailyReportDate"].forEach(id=>$(id).value=todayISO());
+  $("dailyReportDate").addEventListener("change",renderDailyReport);
+  $("exportDailyReport").onclick=exportDailyReport;
   $("tripDate").value=todayISO();
   $("today").textContent=new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
   $("footerYear").textContent=new Date().getFullYear();
