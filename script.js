@@ -15,6 +15,20 @@
   const blank = () => ({vehicles:VEHICLES.map(number=>({number,brand:"HOWO",type:"Самосвал",status:"Работает",mileage:0})),fuel:[],fines:[],finance:[],drivers:[],repairs:[],fuelNorms:{},monthlyMileage:{}});
   let db;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null") || blank(); } catch { db = blank(); }
+  const LEGACY_VEHICLE_NAMES = {"СА-01":"М232ОТ716","СА-02":"М243ОТ716","СА-03":"М852ОХ716","СА-04":"М874ОХ716","СА-05":"М903ОХ716","СА-06":"Х033ТЕ716","СА-07":"Х561ТВ716"};
+  function migrateVehicleNames(value){
+    if(Array.isArray(value)){value.forEach(migrateVehicleNames);return value;}
+    if(!value||typeof value!=="object")return value;
+    for(const key of Object.keys(value)){
+      const next=LEGACY_VEHICLE_NAMES[key]||key;
+      if(next!==key){value[next]=value[key];delete value[key];}
+      const item=value[next];
+      if(typeof item==="string"&&LEGACY_VEHICLE_NAMES[item])value[next]=LEGACY_VEHICLE_NAMES[item];
+      else migrateVehicleNames(item);
+    }
+    return value;
+  }
+  migrateVehicleNames(db);
   for (const k of ["vehicles","fuel","fines","finance","drivers","repairs"]) if (!Array.isArray(db[k])) db[k]=[];
   if (!db.fuelNorms || typeof db.fuelNorms !== "object") db.fuelNorms={};
   if (!db.monthlyMileage || typeof db.monthlyMileage !== "object") db.monthlyMileage={};
@@ -50,6 +64,7 @@
       if(error) throw error;
       if(data?.data && typeof data.data==="object"){
         db=data.data;
+        migrateVehicleNames(db);
         for(const k of ["vehicles","fuel","fines","finance","drivers","repairs"])if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
         if(!db.monthlyMileage||typeof db.monthlyMileage!=="object")db.monthlyMileage={};
