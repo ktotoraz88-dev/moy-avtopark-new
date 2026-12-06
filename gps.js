@@ -26,6 +26,7 @@ function drawMarkers(){
  else map.setView([55.75,37.61],4);
  setTimeout(()=>map&&map.invalidateSize(),100);
 }
+function localDay(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function readHistory(){try{const x=JSON.parse(localStorage.getItem(HISTORY_KEY)||"[]");return Array.isArray(x)?x:[];}catch{return [];}}
 function recordRoutePoints(vehicles){
  const history=readHistory();let added=0;
@@ -51,7 +52,7 @@ function initHistoryMap(){
 function showRouteHistory(){
  const vehicle=$("gpsHistoryVehicle")?.value||"";
  const date=$("gpsHistoryDate")?.value||new Date().toISOString().slice(0,10);
- const points=readHistory().filter(p=>p.vehicle===vehicle&&String(p.time).slice(0,10)===date).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
+ const points=readHistory().filter(p=>p.vehicle===vehicle&&localDay(new Date(p.time))===date).sort((a,b)=>Date.parse(a.time)-Date.parse(b.time));
  const msg=$("gpsHistoryMessage"),table=$("gpsHistoryTable");
  if(msg)msg.textContent=points.length?"Точек маршрута: "+points.length+". Данные хранятся только в этом браузере.":"За эту дату сохранённых GPS-точек нет.";
  if(table)table.innerHTML=points.length?points.slice().reverse().map((p,i)=>"<tr><td>"+safe(new Date(p.time).toLocaleString("ru-RU"))+"</td><td>"+(p.speed==null?"—":safe(p.speed)+" км/ч")+"</td><td>"+p.lat.toFixed(5)+", "+p.lon.toFixed(5)+"</td><td>"+(p.speed!=null&&p.speed<=3?"Стоянка по скорости":"Движение / точка")+"</td></tr>").join(""):'<tr><td colspan="4">Нет точек за выбранную дату.</td></tr>';
@@ -72,7 +73,7 @@ function setupRouteHistory(){
  if(!vehicle||!date||!button)return;
  const plates=["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
  vehicle.innerHTML=plates.map(p=>'<option value="'+p+'">'+p+'</option>').join("");
- date.value=new Date().toISOString().slice(0,10);
+ date.value=localDay(new Date());
  button.addEventListener("click",showRouteHistory);
  vehicle.addEventListener("change",showRouteHistory);
  date.addEventListener("change",showRouteHistory);
