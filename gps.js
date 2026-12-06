@@ -19,5 +19,7 @@ $("gpsUpdated").textContent="Обновлено: "+new Date(data.updatedAt||Date
 }
 $("gpsRefresh").addEventListener("click",load);
 document.querySelector('[data-page="gps"]').addEventListener("click",()=>{setTimeout(()=>{if(map)map.invalidateSize();else initMap();if(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS)load();},120);});
-setInterval(()=>{const page=$("page-gps");if(page&&page.classList.contains("active")&&(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS))load();},60000);
+setInterval(()=>{const page=$("page-gps");if(page&&page.classList.contains("active")&&!document.hidden&&(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS))load();},15000);
+document.addEventListener("visibilitychange",()=>{const page=$("page-gps");if(!document.hidden&&page&&page.classList.contains("active")&&(!lastLoaded||Date.now()-lastLoaded>=AUTO_REFRESH_MS))load();});
+const initialGpsPage=$("page-gps");if(initialGpsPage&&initialGpsPage.classList.contains("active"))setTimeout(load,300);
 })();
