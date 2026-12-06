@@ -113,6 +113,8 @@
       <div class="detail-metric"><small>Штрафы</small><b>${money(sumFine(selectedVehicle,"fine"))}</b></div>
       <div class="detail-metric"><small>Комиссии</small><b>${money(sumFine(selectedVehicle,"commission"))}</b></div>
       <div class="detail-metric"><small>Ремонты</small><b>${money(sumRepair(selectedVehicle))}</b></div>\n      <div class="detail-metric"><small>Пробег по GPS</small><b>${(db.vehicles.find(x=>x.number===selectedVehicle)?.mileage>0)?qty(db.vehicles.find(x=>x.number===selectedVehicle).mileage)+" км":"—"}</b></div><div class="detail-metric"><small>Уровень топлива по GPS</small><b>${db.vehicles.find(x=>x.number===selectedVehicle)?.fuelLevel!=null?qty(db.vehicles.find(x=>x.number===selectedVehicle).fuelLevel)+(db.vehicles.find(x=>x.number===selectedVehicle).fuelUnit==="%"?" %":db.vehicles.find(x=>x.number===selectedVehicle).fuelUnit==="л"?" л":""):"—"}</b></div>
+      <div class="detail-metric"><small>Расход по датчику</small><b>${db.vehicles.find(x=>x.number===selectedVehicle)?.fuelConsumption!=null?qty(db.vehicles.find(x=>x.number===selectedVehicle).fuelConsumption)+" "+(db.vehicles.find(x=>x.number===selectedVehicle).fuelConsumptionUnit||"л"):"Нет данных"}</b></div>
+      <div class="detail-metric"><small>Зажигание</small><b>${typeof db.vehicles.find(x=>x.number===selectedVehicle)?.ignitionOn==="boolean"?(db.vehicles.find(x=>x.number===selectedVehicle).ignitionOn?"Включено":"Выключено"):"Нет данных датчика"}</b></div>
     </div><div class="section-toolbar" style="margin:18px 0 0"><p>Загрузить отчёт именно для ${selectedVehicle}</p><div><button class="btn btn-ghost" id="vehicleFuelGo">Загрузить топливо</button> <button class="btn btn-ghost" id="vehicleFineGo">Загрузить штрафы</button></div></div>`;
     $("vehicleFuelGo").onclick=()=>{navigate("fuel");$("fuelVehicle").value=selectedVehicle;};
     $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=selectedVehicle;};
@@ -176,6 +178,8 @@
       const fuel=item.fuelLevel==null?null:Number(item.fuelLevel);
       if(km!=null&&Number.isFinite(km)&&km>0){vehicle.mileage=km;vehicle.mileageUpdatedAt=new Date().toISOString();changed++;}
       if(fuel!=null&&Number.isFinite(fuel)&&fuel>=0){vehicle.fuelLevel=fuel;vehicle.fuelUnit=item.fuelUnit||"";vehicle.fuelUpdatedAt=new Date().toISOString();changed++;}
+      if(item.fuelConsumption!=null&&Number.isFinite(Number(item.fuelConsumption))&&Number(item.fuelConsumption)>=0){vehicle.fuelConsumption=Number(item.fuelConsumption);vehicle.fuelConsumptionUnit=item.fuelConsumptionUnit||"л";vehicle.fuelConsumptionUpdatedAt=new Date().toISOString();changed++;}
+      if(typeof item.ignitionOn==="boolean"){vehicle.ignitionOn=item.ignitionOn;vehicle.ignitionUpdatedAt=new Date().toISOString();changed++;}
     }
     if(changed)save();
     return changed;
