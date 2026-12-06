@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#101827">
   <title>Мой автопарк</title>
   <link rel="stylesheet" href="style.css">
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -24,6 +24,7 @@
         <button class="nav-link" data-page="drivers"><span>♙</span> Водители</button>
         <button class="nav-link" data-page="repairs"><span>⚙</span> Ремонты</button>
         <button class="nav-link" data-page="gps"><span>⌖</span> GPS-мониторинг</button>
+        <button class="nav-link" data-page="trips"><span>⇄</span> Рейсы</button>
         <button class="nav-link" data-page="reports"><span>▧</span> Отчёты</button>
       </nav>
       <div class="sidebar-bottom"><span class="status-dot"></span> Облачная синхронизация <small id="cloudStatus">Подключение к облаку…</small></div>
@@ -38,7 +39,7 @@
         <div class="welcome"><div><div class="eyebrow light">ОБЗОР АВТОПАРКА</div><h2>Рабочая панель</h2><p>Основные показатели по вашим семи самосвалам.</p></div><div class="welcome-icon">▥</div></div>
         <div class="stats-grid" id="dashboardStats"></div>
         <div class="content-grid">
-          <div class="panel"><div class="panel-head"><div><h3>Состояние машин</h3><p>СА-01 — СА-07</p></div><button class="text-btn" data-goto="fleet">Весь автопарк →</button></div><div id="dashboardFleet" class="mini-fleet"></div></div>
+          <div class="panel"><div class="panel-head"><div><h3>Состояние машин</h3><p>Государственные номера</p></div><button class="text-btn" data-goto="fleet">Весь автопарк →</button></div><div id="dashboardFleet" class="mini-fleet"></div></div>
           <div class="panel"><div class="panel-head"><div><h3>Последние операции</h3><p>Недавно добавленные записи</p></div></div><div id="recentOperations" class="recent-list"></div></div>
         </div>
         <div class="notice"><b>GPS:</b> просмотр координат защищён кодом доступа; не публикуйте его на открытых страницах.</div>
@@ -63,11 +64,27 @@
       <section class="page" id="page-repairs"><div class="section-toolbar"><div><h2>Ремонты и обслуживание</h2><p>История технического обслуживания и затрат.</p></div></div><div class="panel manual-panel"><h3>Добавить ремонт</h3><div class="form-grid"><label>Машина<select id="repairVehicle"></select></label><label>Дата<input id="repairDate" type="date"></label><label>Вид работ<input id="repairTitle"></label><label>Стоимость, ₽<input id="repairAmount" type="number" min="0" step="0.01"></label><label class="wide">Комментарий<input id="repairDescription"></label></div><button class="btn btn-primary" id="addRepair">Добавить ремонт</button></div><div class="panel"><div class="panel-head"><h3>История ремонтов</h3><button class="btn btn-ghost" data-export="repairs">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Работы</th><th>Стоимость</th><th>Комментарий</th></tr></thead><tbody id="repairTable"></tbody></table></div></div></section>
       <section class="page" id="page-gps">
         <div class="section-toolbar"><div><h2>GPS-мониторинг</h2><p>Последние точки с GPStat / GLONASSSoft</p></div><button class="btn btn-primary" id="gpsRefresh">Обновить точки</button></div>
-        <p id="gpsMessage" class="message">Координаты загружаются по запросу. Обновляйте кнопкой выше.</p><div id="gpsMap" class="gps-map" aria-label="Карта последнего местоположения транспорта"></div><div class="panel"><div class="panel-head"><h3>Последние сигналы</h3><span id="gpsUpdated" class="gps-updated">Пока не загружено</span></div><div class="table-wrap"><table><thead><tr><th>Транспорт</th><th>Время сообщения</th><th>Скорость</th><th>Координаты</th><th>Статус</th></tr></thead><tbody id="gpsVehicleList"><tr><td colspan="5">Нажмите «Обновить точки», чтобы получить GPS.</td></tr></tbody></table></div></div>
+        <p id="gpsMessage" class="message">Координаты загружаются по запросу. Обновляйте кнопкой выше.</p><div id="gpsMap" class="gps-map" aria-label="Карта последнего местоположения транспорта"></div><div class="panel"><div class="panel-head"><h3>Последние сигналы</h3><span id="gpsUpdated" class="gps-updated">Пока не загружено</span></div><div class="table-wrap"><table><thead><tr><th>Транспорт</th><th>Время сообщения</th><th>Пробег</th><th>Уровень топлива</th><th>Расход по датчику</th><th>Зажигание</th><th>Скорость</th><th>Координаты</th><th>Статус</th></tr></thead><tbody id="gpsVehicleList"><tr><td colspan="9">Нажмите «Обновить точки», чтобы получить GPS.</td></tr></tbody></table></div></div>
         <div class="panel fuel-control-panel"><div class="panel-head"><div><h3>Контроль расхода топлива</h3><p>Норма и пробег за месяц задаются вручную.</p></div><label class="month-label">Месяц<input type="month" id="fuelControlMonth"></label></div><div class="help">Расчёт расхода — оценка по заправкам и указанному пробегу.</div><div class="table-wrap"><table class="fuel-control-table"><thead><tr><th>Машина</th><th>Норма, л / 100 км</th><th>Пробег, км</th><th>Заправлено, л</th><th>Расчётный расход</th><th>Оценка</th><th></th></tr></thead><tbody id="fuelControlTable"></tbody></table></div><div id="fuelControlMessage" class="message"></div></div>
+      </section>
+      <section class="page" id="page-trips">
+        <div class="section-toolbar"><div><h2>Учёт рейсов</h2><p>Записывайте поездки по каждой машине. Пока рейсы добавляются вручную — автоматическое определение через GPStat ещё не подтверждено.</p></div><button class="btn btn-ghost" data-export="trips">Скачать CSV</button></div>
+        <div class="panel manual-panel"><h3>Добавить рейс</h3><div class="form-grid">
+          <label>Дата рейса<input type="date" id="tripDate"></label>
+          <label>Машина<select id="tripVehicle"></select></label>
+          <label>Водитель<input id="tripDriver" placeholder="ФИО водителя"></label>
+          <label>Груз / задача<input id="tripCargo" placeholder="Например, щебень"></label>
+          <label>Откуда<input id="tripFrom" placeholder="Пункт отправления"></label>
+          <label>Куда<input id="tripTo" placeholder="Пункт назначения"></label>
+          <label>Пробег за рейс, км<input type="number" min="0" step="0.1" id="tripMileage"></label>
+          <label>Оплата за рейс, ₽<input type="number" min="0" step="0.01" id="tripAmount"></label>
+          <label class="wide">Комментарий<input id="tripNote" placeholder="Дополнительная информация"></label>
+        </div><button class="btn btn-primary" id="addTrip">Сохранить рейс</button><div id="tripMessage" class="message"></div></div>
+        <div class="stats-grid compact" id="tripStats"></div>
+        <div class="panel"><div class="panel-head"><h3>Список рейсов</h3></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Водитель</th><th>Груз</th><th>Откуда</th><th>Куда</th><th>Км</th><th>Оплата</th><th></th></tr></thead><tbody id="tripTable"></tbody></table></div></div>
       </section>
       <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по каждой машине.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
       <footer>Мой автопарк · <span id="footerYear"></span></footer>
     </main>
-  </div><div class="toast" id="toast"></div><script src="script.js"></script><script src="gps.js"></script>
+  </div><div class="toast" id="toast"></div><script src="script.js?v=11"></script><script src="gps.js?v=10"></script>
 </body></html>
