@@ -115,7 +115,7 @@
       cardStat("Финансовый результат",money(income-expenses),"Включены лизинг и накладные расходы 15%","↗")
     ].join("");
     $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Нет данных GPS"}${db.vehicles.find(x=>x.number===v)?.ignitionOn===true?" · зажигание включено":db.vehicles.find(x=>x.number===v)?.ignitionOn===false?" · зажигание выключено":""}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v)+sumLeasing(v))}</span></div>`).join("");
-    const recent=[...db.fuel.map(x=>({...x,label:"Топливо"})),...db.fines.map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия"})),...db.finance.map(x=>({...x,label:x.type==="income"?"Доход":"Расход"})),...db.repairs.map(x=>({...x,label:"Ремонт"}))].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6);
+    const recent=[...db.fuel.map(x=>({...x,label:"Топливо"})),...db.fines.map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия"})),...db.finance.map(x=>({...x,label:x.type==="income"?"Доход":"Расход"})),...db.repairs.map(x=>({...x,label:"Ремонт"})),...db.leasing.map(x=>({...x,label:"Лизинг"}))].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6);
     $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
   }
   function renderFleet(){
@@ -213,7 +213,7 @@
     for(const x of db.fuel.filter(x=>x.date===date))rows.push(["Топливо",x.vehicle,x.product,x.quantity,x.amount]);
     for(const x of db.fines.filter(x=>x.date===date))rows.push([x.type==="fine"?"Штраф":"Комиссия",x.vehicle,x.description,"",x.amount]);
     for(const x of db.finance.filter(x=>x.date===date))rows.push([x.type==="income"?"Доход":"Расход",x.vehicle,x.category,"",x.amount]);
-    for(const x of db.repairs.filter(x=>x.date===date))rows.push(["Ремонт",x.vehicle,x.title,"",x.amount]);for(const x of db.leasing.filter(x=>x.date===date))rows.push(["Лизинг",x.vehicle,x.description,"",x.amount]);
+    for(const x of db.repairs.filter(x=>x.date===date))rows.push(["Ремонт",x.vehicle,x.title,"",x.amount]);for(const x of db.leasing.filter(x=>x.date===date))rows.push(["Лизинг",x.vehicle,x.description,"",x.amount]);const dayIncome=total(db.finance.filter(x=>x.date===date&&x.type==="income"),x=>x.amount)+total(db.trips.filter(x=>x.date===date),x=>x.amount);rows.push(["Накладные расходы 15%","Все машины","15% от доходов за день","",dayIncome*OVERHEAD_RATE]);
     downloadCSV("otchet-"+date+".csv",rows);
   }
   function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();renderFleetAlerts();renderMonthlyReport();}
