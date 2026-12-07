@@ -143,6 +143,26 @@
   function options(id){const el=$(id);if(!el||el.tagName!=="SELECT")return;const previous=el.value;el.innerHTML=VEHICLES.map(v=>`<option value="${v}">${v}</option>`).join("");if(VEHICLES.includes(previous))el.value=previous;}
   function dateRu(d){if(!d)return "—";const x=new Date(d+"T00:00:00");return isNaN(x) ? d : x.toLocaleDateString("ru-RU");}
   function cardStat(label,value,note,icon){return `<div class="stat-card"><span class="stat-icon">${icon}</span><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`;}
+  function renderTransitcardStatus(){
+    const root=$("transitcardStatus");if(!root)return;
+    const meta=db.transitcard&&typeof db.transitcard==="object"?db.transitcard:null;
+    if(!meta?.lastSyncAt){
+      root.innerHTML='<div class="panel-head"><div><h3>TransitCard / ППР</h3><p>Автоматическая загрузка данных</p></div><span class="gps-updated">Нет подтверждённой синхронизации</span></div><p class="help">Пока нет сохранённого результата последней синхронизации. Данные вручную добавленного топлива сюда не засчитываются.</p>';
+      return;
+    }
+    const importedFuel=db.fuel.filter(x=>String(x.id||"").startsWith("ppr-fuel-")).length;
+    const importedFines=db.fines.filter(x=>String(x.id||"").startsWith("ppr-fine-")&&x.type==="fine").length;
+    const importedCommissions=db.fines.filter(x=>String(x.id||"").startsWith("ppr-commission-")&&x.type==="commission").length;
+    const stamp=new Date(meta.lastSyncAt);
+    const when=isNaN(stamp)?"—":stamp.toLocaleString("ru-RU");
+    root.innerHTML='<div class="panel-head"><div><h3>TransitCard / ППР</h3><p>Последняя успешная синхронизация: '+esc(when)+'</p></div><span class="gps-updated">Связь подтверждена</span></div>'+
+      '<div class="stats-grid compact">'+
+      cardStat("Транзакций получено",qty(meta.transactionsRead||0),"За период "+dateRu(meta.periodFrom)+" — "+dateRu(meta.periodTo),"↧")+
+      cardStat("Штрафов получено",qty(meta.finesRead||0),importedFines+" привязано к машинам","₽")+
+      cardStat("Штрафы загружены",qty(importedFines),"В записи автопарка","✓")+
+      cardStat("Комиссии загружены",qty(importedCommissions),"В записи автопарка","₽")+
+      '</div><p class="help">Заправки TransitCard: '+importedFuel+' записей в базе. Не привязано к машинам: транзакций '+qty(meta.skippedTransactionsWithoutVehicle||0)+', штрафов '+qty(meta.skippedFinesWithoutVehicle||0)+'.</p>';
+  }
   function renderDashboard(){
     const fuel=total(db.fuel,x=>x.amount), fines=total(db.fines.filter(x=>x.type==="fine"),x=>x.amount), comm=total(db.fines.filter(x=>x.type==="commission"),x=>x.amount);
     const income=revenueTotal(), overhead=overheadTotal(), expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+fuel+fines+comm+total(db.repairs,x=>x.amount)+total(db.leasing,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll()+overhead;
@@ -152,6 +172,7 @@
       cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
       cardStat("Финансовый результат",money(income-expenses),"Включены лизинг, документы, амортизация и накладные 15%","↗")
     ].join("");
+    renderTransitcardStatus();
     $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Нет данных GPS"}${db.vehicles.find(x=>x.number===v)?.ignitionOn===true?" · зажигание включено":db.vehicles.find(x=>x.number===v)?.ignitionOn===false?" · зажигание выключено":""}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v)+sumLeasing(v)+sumVehicleCosts(v)+depreciationForAll(v))}</span></div>`).join("");
     const recent=[...db.fuel.map(x=>({...x,label:"Топливо"})),...db.fines.map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия"})),...db.finance.map(x=>({...x,label:x.type==="income"?"Доход":"Расход"})),...db.repairs.map(x=>({...x,label:"Ремонт"})),...db.leasing.map(x=>({...x,label:"Лизинг"})),...db.vehicleCosts.map(x=>({...x,label:x.category||"Расход по машине"}))].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6);
     $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
