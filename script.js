@@ -310,6 +310,31 @@
     const el=$("fleetAlerts");if(el)el.innerHTML=alerts.length?alerts.map(a=>'<div class="recent-item"><div><b>'+esc(a.title)+'</b><small>'+esc(a.detail)+'</small></div></div>').join(""):'<div class="empty-state">Срочных уведомлений нет.</div>';
     const count=$("fleetAlertCount");if(count)count.textContent="Уведомлений: "+alerts.length;
   }
+
+  function reportRange(){
+    const mode=$("reportPeriodSelect")?.value||"all",today=todayISO();
+    let from="",to=today;
+    if(mode==="year"){const y=Number($("reportYear")?.value)||new Date().getFullYear();from=y+"-01-01";to=y+"-12-31";}
+    else if(mode==="month"){const m=$("reportMonth")?.value||currentMonth();from=m+"-01";to=m+"-"+String(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()).padStart(2,"0");}
+    else if(mode==="day"){from=to=$("reportDay")?.value||today;}
+    else if(mode==="custom"){from=$("reportFrom")?.value||"0001-01-01";to=$("reportTo")?.value||today;}
+    return {from,to,mode};
+  }
+  function inReportRange(x,r){const d=String(x.date||"");return d&&d>=r.from&&d<=r.to;}
+  function renderReportRange(){
+    const r=reportRange();
+    for(const [id,show] of [["reportYearWrap",r.mode==="year"],["reportMonthWrap",r.mode==="month"],["reportDayWrap",r.mode==="day"],["reportFromWrap",r.mode==="custom"],["reportToWrap",r.mode==="custom"]])$(id).hidden=!show;
+    const body=$("reportTable");if(!body)return;
+    body.innerHTML=VEHICLES.map(v=>{
+      const pick=a=>a.filter(x=>x.vehicle===v&&inReportRange(x,r));
+      const trips=pick(db.trips),fuel=pick(db.fuel),fines=pick(db.fines),fin=pick(db.finance),repairs=pick(db.repairs),leasing=pick(db.leasing),costs=pick(db.vehicleCosts);
+      const inc=total(fin.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount);
+      const fuelCost=total(fuel,x=>x.amount),fine=total(fines.filter(x=>x.type==="fine"),x=>x.amount),commission=total(fines.filter(x=>x.type==="commission"),x=>x.amount);
+      const repair=total(repairs,x=>x.amount),lease=total(leasing,x=>x.amount),other=total(costs,x=>x.amount),dep=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
+      const overhead=inc*OVERHEAD_RATE,expense=total(fin.filter(x=>x.type==="expense"),x=>x.amount)+fuelCost+fine+commission+repair+lease+other+dep+overhead;
+      return '<tr><td><b>'+esc(v)+'</b></td><td>'+qty(total(fuel,x=>x.quantity))+'</td><td>'+money(fuelCost)+'</td><td>'+money(fine)+'</td><td>'+money(commission)+'</td><td>'+money(repair)+'</td><td>'+money(other)+'</td><td>'+money(lease)+'</td><td>'+money(dep)+'</td><td>'+money(overhead)+'</td><td>'+money(inc)+'</td><td>'+money(expense)+'</td><td class="'+(inc-expense>=0?"positive":"negative")+'">'+money(inc-expense)+'</td></tr>';
+    }).join("");
+  }
   function renderDailyReport(){
     const date=$("dailyReportDate")?.value||todayISO();
     const trips=db.trips.filter(x=>x.date===date),fuel=db.fuel.filter(x=>x.date===date),fines=db.fines.filter(x=>x.date===date);
@@ -370,7 +395,7 @@
     for(const v of VEHICLES){const km=total(trips.filter(x=>x.vehicle===v),x=>Math.max(0,Number(x.mileage)||0)),amount=km*depreciationRate(v);if(amount>0)rows.push(["Амортизация (оценка)",v,qty(km)+" км × "+money(depreciationRate(v))+"/км",km,amount]);}
     rows.push(["Накладные расходы 15%","Все машины","15% от доходов за день","",dayIncome*OVERHEAD_RATE]);downloadCSV("otchet-"+date+".csv",rows);
   }
-  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();renderFleetAlerts();renderMonthlyReport();}
+  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();renderFleetAlerts();renderMonthlyReport();renderReportRange();}
   window.updateFleetMileageFromGps = function(records){
     if(!Array.isArray(records)||!records.length)return 0;
     let changed=0;
@@ -402,7 +427,7 @@
   };
   function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",leasing:"Лизинг","vehicle-costs":"Документы и амортизация",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
-  document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const m=e.target.closest("[data-delete-maintenance]");if(m){db.maintenancePlans.splice(Number(m.dataset.deleteMaintenance),1);save();}const pay=e.target.closest("[data-pay-driver]");if(pay){const driver=db.drivers[Number(pay.dataset.payDriver)];if(driver){const amount=Number(driver.salary)||0;if(amount<=0){toast("Сначала укажите оклад водителя.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:driver.vehicle,type:"expense",category:"Зарплата водителя",amount,date:$("driverPayDate").value||todayISO(),description:driver.name});save();toast("Зарплата добавлена в расходы.");}}const d=e.target.closest("[data-delete-driver]");if(d){const removed=db.drivers[Number(d.dataset.deleteDriver)];if(removed){const v=db.vehicles.find(x=>x.number===removed.vehicle);if(v&&v.assignedDriver===removed.name)delete v.assignedDriver;}db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const rec=e.target.closest("[data-delete-record]");if(rec){const kind=rec.dataset.deleteRecord,index=Number(rec.dataset.recordIndex);if(["fuel","fines","finance","repairs","leasing","vehicleCosts"].includes(kind)&&Number.isInteger(index)&&index>=0&&index<db[kind].length){if(window.confirm("Удалить эту запись?")){db[kind].splice(index,1);save();toast("Запись удалена.");}}}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}});
+  document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const m=e.target.closest("[data-delete-maintenance]");if(m){db.maintenancePlans.splice(Number(m.dataset.deleteMaintenance),1);save();}const pay=e.target.closest("[data-pay-driver]");if(pay){const driver=db.drivers[Number(pay.dataset.payDriver)];if(driver){const amount=parseNum($("driverPayAmount")?.value);if(amount<=0){toast("Укажите фактическую зарплату за месяц.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:driver.vehicle,type:"expense",category:"Зарплата водителя",amount,date:$("driverPayDate").value||todayISO(),description:driver.name});$("driverPayAmount").value="";save();toast("Фактическая зарплата добавлена в расходы.");}}const d=e.target.closest("[data-delete-driver]");if(d){const removed=db.drivers[Number(d.dataset.deleteDriver)];if(removed){const v=db.vehicles.find(x=>x.number===removed.vehicle);if(v&&v.assignedDriver===removed.name)delete v.assignedDriver;}db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const rec=e.target.closest("[data-delete-record]");if(rec){const kind=rec.dataset.deleteRecord,index=Number(rec.dataset.recordIndex);if(["fuel","fines","finance","repairs","leasing","vehicleCosts"].includes(kind)&&Number.isInteger(index)&&index>=0&&index<db[kind].length){if(window.confirm("Удалить эту запись?")){db[kind].splice(index,1);save();toast("Запись удалена.");}}}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}});
 
   function bulkDeleteMatches(record, vehicle, period, dateValue){
     if(record.vehicle!==vehicle)return false;
@@ -459,7 +484,7 @@
     $("tripMessage").textContent="Рейс сохранён.";toast("Рейс добавлен.");
   };
   $("tripVehicle").addEventListener("change",()=>{const d=db.drivers.find(x=>x.vehicle===$("tripVehicle").value&&x.status==="Работает");$("tripDriver").value=d?.name||"";});
-  $("driverVehicle").addEventListener("change",()=>{const d=db.drivers.find(x=>x.vehicle===$("driverVehicle").value);if(d){$("driverName").value=d.name;$("driverPhone").value=d.phone||"";$("driverSalary").value=d.salary||"";$("driverStatus").value=d.status||"Работает";}});
+  $("driverVehicle").addEventListener("change",()=>{});
   $("maintenanceVehicle").value=selectedVehicle;
   $("maintenanceLastKm").placeholder="Текущий GPS-пробег: "+(db.vehicles.find(v=>v.number===selectedVehicle)?.mileage||"нет данных");
   $("fuelControlMonth").addEventListener("change",renderFuelControl);
@@ -762,7 +787,7 @@
   };
   $("fuelFile").addEventListener("change",()=>{pendingFuelImport=null;$("fuelImportPreview").innerHTML="";$("commitFuelImport").disabled=true;$("fuelImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
   $("fineFile").addEventListener("change",()=>{pendingFineImport=null;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;$("fineImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
-  $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value),vehicle=$("manualFineVehicle").value;if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:$("manualFineDescription").value});$("fineVehicle").value=vehicle;selectedVehicle=vehicle;save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена и показана для выбранной машины.");};
+  $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value),vehicle=$("manualFineVehicle").value;if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:([$("manualFineCategory")?.value,$("manualFineDescription").value].filter(Boolean).join(" — "))});$("fineVehicle").value=vehicle;selectedVehicle=vehicle;save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена и показана для выбранной машины.");};
   $("addVehicleCost").onclick=()=>{
     const vehicle=$("vehicleCostVehicle").value,category=$("vehicleCostCategory").value,date=$("vehicleCostDate").value||todayISO();
     const amount=parseNum($("vehicleCostAmount").value),validUntil=$("vehicleCostValidUntil").value,description=$("vehicleCostDescription").value.trim();
@@ -792,7 +817,7 @@
   document.querySelectorAll("[data-export]").forEach(b=>b.onclick=()=>exportRows(b.dataset.export));
   $("exportLeasing").onclick=()=>{const rows=[["Дата","Машина","Сумма, ₽","Описание"],...db.leasing.map(x=>[x.date,x.vehicle,x.amount,x.description])];downloadCSV("leasing.csv",rows);};
   $("exportAll").onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="moy-avtopark-backup.json";a.click();URL.revokeObjectURL(a.href);};
-  $("exportReport").onclick=()=>{
+  $("exportReport").onclick=()=>{renderReportRange();
     const headers=["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Документы и прочее, ₽","Лизинг, ₽","Амортизация (оценка), ₽","Накладные, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"];
     const rows=[headers,...VEHICLES.map(v=>{
       const income=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount),overhead=income*OVERHEAD_RATE;
@@ -817,6 +842,7 @@
   ["manualFineDate","financeDate","repairDate","dailyReportDate","driverPayDate","unexpectedDate"].forEach(id=>{const el=$(id);if(el)el.value=todayISO();});
   $("dailyReportDate").addEventListener("change",renderDailyReport);
   renderDailyReport();
+  const reportPeriodSelect=$("reportPeriodSelect");if(reportPeriodSelect){reportPeriodSelect.addEventListener("change",renderReportRange);$("reportYear").value=new Date().getFullYear();$("reportMonth").value=currentMonth();$("reportDay").value=todayISO();$("reportFrom").value=currentMonth()+"-01";$("reportTo").value=todayISO();["reportYear","reportMonth","reportDay","reportFrom","reportTo"].forEach(id=>$(id).addEventListener("change",renderReportRange));}
   const monthlyReportMonth=$("monthlyReportMonth");
   if(monthlyReportMonth){monthlyReportMonth.value=currentMonth();monthlyReportMonth.addEventListener("change",renderMonthlyReport);}
   const monthlyExportButton=$("exportMonthlyReport");if(monthlyExportButton)monthlyExportButton.onclick=exportMonthlyReport;
