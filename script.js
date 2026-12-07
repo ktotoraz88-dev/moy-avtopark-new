@@ -44,18 +44,23 @@
 
   const DATA_ARRAYS=["vehicles","fuel","fines","finance","drivers","repairs","trips","leasing","vehicleCosts","maintenancePlans"];
   function recordKey(x){if(x&&x.id!=null)return "id:"+String(x.id);if(x&&x.number)return "vehicle:"+String(x.number);return "json:"+JSON.stringify(x);}
-  function mergeRecords(local,remote,semanticFineDedup=false){
+  function canonicalRecord(x){
+    if(!x||typeof x!=="object")return JSON.stringify(x);
+    const out={};
+    for(const k of Object.keys(x).filter(k=>k!=="id").sort())out[k]=x[k];
+    return JSON.stringify(out);
+  }
+  function dedupeRecords(records,semanticFineDedup=false){
     const out=[],seen=new Set();
-    for(const x of [...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])]){
-      // Fine/commission entries imported from the same spreadsheet can have
-      // different UUIDs on local and cloud copies. UUID-only merge retained
-      // both and doubled displayed totals. Use transaction fingerprint there.
+    for(const x of Array.isArray(records)?records:[]){
       const k=semanticFineDedup&&x&&typeof x.amount!=="undefined"&&x.type
-        ? "fine:"+fineFingerprint(x)
-        : recordKey(x);
+        ? "fine:"+fineFingerprint(x) : "record:"+canonicalRecord(x);
       if(!seen.has(k)){seen.add(k);out.push(x);}
     }
     return out;
+  }
+  function mergeRecords(local,remote,semanticFineDedup=false){
+    return dedupeRecords([...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])],semanticFineDedup);
   }
   function mergeFleetData(local,remote){
     const a=local&&typeof local==="object"?local:{},b=remote&&typeof remote==="object"?remote:{},out={...b,...a};
@@ -71,6 +76,7 @@
     if(!cloudReady||cloudBusy||!cloud)return;
     cloudBusy=true;
     try{
+      for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines");
       db.fines=dedupeFineRecords(db.fines);
       localStorage.setItem(KEY,JSON.stringify(db));
       const {data,error}=await cloud.from("fleet_app_data").upsert({user_id:SHARED_FLEET_ID,data:db,updated_at:new Date().toISOString()},{onConflict:"user_id"});
@@ -91,6 +97,7 @@
         db=mergeFleetData(db,data.data);
         // Cloud fine ledger is authoritative on startup; don't resurrect stale
         // duplicate rows from an older localStorage snapshot.
+        for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines");
         db.fines=dedupeFineRecords(data.data.fines);
         migrateVehicleNames(db);
         for(const k of DATA_ARRAYS)if(!Array.isArray(db[k]))db[k]=[];
