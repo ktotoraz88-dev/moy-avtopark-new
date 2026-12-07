@@ -230,7 +230,7 @@ function dedupeVehicleSnapshots(records){
     $("driverNameList").innerHTML=[...new Set(db.drivers.map(x=>String(x.name||"").trim()).filter(Boolean))].map(n=>'<option value="'+esc(n)+'"></option>').join("");
     $("driverTable").innerHTML=db.drivers.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.vehicle)+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.period||"—")+'</td><td>'+(Number(x.amount)>0?money(x.amount):"—")+'</td><td>'+esc(x.status)+'</td><td><button class="text-btn" data-delete-driver="'+i+'">Удалить</button></td></tr>').join("")||'<tr><td colspan="7">Водители ещё не добавлены</td></tr>';
     $("maintenanceTable").innerHTML=db.maintenancePlans.map((p,i)=>{const mileage=Number(db.vehicles.find(v=>v.number===p.vehicle)?.mileage)||0,due=Number(p.lastKm)+Number(p.intervalKm),left=due-mileage,state=mileage<=0?"Нет пробега":left<=0?"Просрочено":left<=500?"Скоро":"В норме";return '<tr><td>'+esc(p.vehicle)+'</td><td>'+esc(p.title)+'</td><td>'+qty(due)+'</td><td>'+ (mileage>0?qty(left):"—")+'</td><td>'+state+'</td><td><button class="text-btn" data-delete-maintenance="'+i+'">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="6">График ТО ещё не задан</td></tr>';
-    $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.driver||"—")}</td><td>${esc(x.cargo||"—")}</td><td>${esc(x.from||"—")}</td><td>${esc(x.to||"—")}</td><td>${x.mileage?qty(x.mileage):"—"}</td><td>${x.amount?money(x.amount):"—"}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="9">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
+    $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.from||"—")}</td><td>${esc(x.to||"—")}</td><td>${x.mileage?qty(x.mileage):"—"}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="6">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
     $("tripStats").innerHTML=[cardStat("Всего рейсов",db.trips.length,"Все внесённые поездки","⇄"),cardStat("Пробег по рейсам",qty(total(db.trips,x=>x.mileage))+" км","Сумма указанного пробега","↗"),cardStat("Оплата за рейсы",money(total(db.trips,x=>x.amount)),"Сумма указанной оплаты","₽")].join("");
   }
   function currentMonth(){return new Date().toISOString().slice(0,7);}
@@ -526,15 +526,14 @@ function dedupeVehicleSnapshots(records){
 
   $("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");
   $("addTrip").onclick=()=>{
-    const trip={id:crypto.randomUUID(),date:$("tripDate").value||todayISO(),vehicle:$("tripVehicle").value,driver:$("tripDriver").value.trim(),cargo:$("tripCargo").value.trim(),from:$("tripFrom").value.trim(),to:$("tripTo").value.trim(),mileage:Number($("tripMileage").value||0),amount:Number($("tripAmount").value||0),note:$("tripNote").value.trim()};
-    if(!trip.vehicle||(!trip.from&&!trip.to&&!trip.cargo)){$("tripMessage").textContent="Укажите хотя бы груз или пункт отправления/назначения.";return;}
-    if(trip.mileage<0||trip.amount<0||!Number.isFinite(trip.mileage)||!Number.isFinite(trip.amount)){$("tripMessage").textContent="Проверьте пробег и оплату.";return;}
+    const trip={id:crypto.randomUUID(),date:$("tripDate").value||todayISO(),vehicle:$("tripVehicle").value,from:$("tripFrom").value.trim(),to:$("tripTo").value.trim(),mileage:Number($("tripMileage").value||0)};
+    if(!trip.vehicle||(!trip.from&&!trip.to)){$("tripMessage").textContent="Укажите пункт отправления или назначения.";return;}
+    if(trip.mileage<0||!Number.isFinite(trip.mileage)){$("tripMessage").textContent="Проверьте пробег рейса.";return;}
     db.trips.push(trip);save();
-    ["tripDriver","tripCargo","tripFrom","tripTo","tripMileage","tripAmount","tripNote"].forEach(id=>$(id).value="");
+    ["tripFrom","tripTo","tripMileage"].forEach(id=>$(id).value="");
     $("tripDate").value=todayISO();
     $("tripMessage").textContent="Рейс сохранён.";toast("Рейс добавлен.");
   };
-  $("tripVehicle").addEventListener("change",()=>{const d=db.drivers.find(x=>x.vehicle===$("tripVehicle").value&&x.status==="Работает");$("tripDriver").value=d?.name||"";});
   $("driverVehicle").addEventListener("change",()=>{});
   $("maintenanceVehicle").value=selectedVehicle;
   $("maintenanceLastKm").placeholder="Текущий GPS-пробег: "+(db.vehicles.find(v=>v.number===selectedVehicle)?.mileage||"нет данных");
