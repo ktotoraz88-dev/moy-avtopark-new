@@ -64,18 +64,7 @@ function dedupeVehicleSnapshots(records){
     for(const item of Array.isArray(records)?records:[]){
       const number=String(item?.number||"").trim();
       if(!number){withoutNumber.push(item);continue;}
-      const old=byNumber.get(number);
-      if(!old){byNumber.set(number,{...item});continue;}
-      const merged={...old,...item};
-      const gpsSource=(Date.parse(item.gpsStatusUpdatedAt||"")||0)>=(Date.parse(old.gpsStatusUpdatedAt||"")||0)?item:old;
-      for(const key of ["status","gpsSpeed","ignitionOn","gpsStatusUpdatedAt"]){
-        if(Object.prototype.hasOwnProperty.call(gpsSource,key))merged[key]=gpsSource[key];
-      }
-      const mileageSource=(Date.parse(item.mileageUpdatedAt||"")||0)>=(Date.parse(old.mileageUpdatedAt||"")||0)?item:old;
-      for(const key of ["mileage","mileageUpdatedAt"]){
-        if(Object.prototype.hasOwnProperty.call(mileageSource,key))merged[key]=mileageSource[key];
-      }
-      byNumber.set(number,merged);
+      byNumber.set(number,item);
     }
     return [...byNumber.values(),...withoutNumber];
   }
