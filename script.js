@@ -64,8 +64,10 @@
   async function initCloud(){
     if(!cloud){setCloudStatus("Не удалось загрузить облачную библиотеку");return;}
     setCloudStatus("Подключаюсь к облаку…");
+    const cloudController = new AbortController();
+    const cloudTimeout = setTimeout(()=>cloudController.abort(),12000);
     try{
-      const {data,error}=await cloud.from("fleet_app_data").select("data").eq("user_id",SHARED_FLEET_ID).maybeSingle();
+      const {data,error}=await cloud.from("fleet_app_data").select("data").eq("user_id",SHARED_FLEET_ID).maybeSingle().abortSignal(cloudController.signal);
       if(error) throw error;
       if(data?.data && typeof data.data==="object"){
         db=data.data;
@@ -88,7 +90,11 @@
         await syncToCloud();
         setCloudStatus("Данные этого устройства загружены в облако");
       }
-    }catch(e){setCloudStatus("Ошибка облака: "+e.message);}
+    }catch(e){
+      setCloudStatus(e.name==="AbortError"||cloudController.signal.aborted
+        ?"Тайм-аут облака (12 сек.): проверь интернет или доступ Supabase"
+        :"Ошибка облака: "+e.message);
+    }finally{clearTimeout(cloudTimeout);}
   }
   function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
   function total(list,fn){return list.reduce((s,x)=>s+(Number(fn(x))||0),0);}
