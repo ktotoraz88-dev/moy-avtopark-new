@@ -639,20 +639,29 @@
     return {schema,records,issues};
   }
   function fineFingerprint(x){return JSON.stringify([x.vehicle,x.date,x.type,Number(x.amount),x.description||""]);}
-  function fineImportNewRecords(existing,incoming){const counts=new Map();for(const x of existing){const k=fineFingerprint(x);counts.set(k,(counts.get(k)||0)+1);}const seen=new Map(),added=[];for(const x of incoming){const k=fineFingerprint(x.record),n=(seen.get(k)||0)+1;seen.set(k,n);if(n>(counts.get(k)||0))added.push(x);}return added;}
+  function fineImportPlan(existing,incoming){
+    const existingByKey=new Map(),incomingCounts=new Map(),seen=new Map(),additions=[],removals=[];
+    for(const x of existing){const k=fineFingerprint(x),list=existingByKey.get(k)||[];list.push(x);existingByKey.set(k,list);}
+    for(const entry of incoming){const k=fineFingerprint(entry.record);incomingCounts.set(k,(incomingCounts.get(k)||0)+1);}
+    for(const entry of incoming){const k=fineFingerprint(entry.record),n=(seen.get(k)||0)+1;seen.set(k,n);if(n>(existingByKey.get(k)||[]).length)additions.push(entry);}
+    for(const [k,list] of existingByKey){const expected=incomingCounts.get(k);if(expected!=null&&list.length>expected)removals.push(...list.slice(expected));}
+    return {additions,removals};
+  }
   function renderImportPreview(kind,analysis){
-    const isFuel=kind==="fuel",old=isFuel?db.fuel:db.fines,items=[],seen=[];if(isFuel){for(const entry of analysis.records){if(duplicate(old,entry.record)||duplicate(seen,entry.record))continue;items.push(entry);seen.push(entry.record);}}else{items.push(...fineImportNewRecords(old,analysis.records));}
-    const records=items.map(x=>x.record),root=$(isFuel?"fuelImportPreview":"fineImportPreview"),button=$(isFuel?"commitFuelImport":"commitFineImport"),message=$(isFuel?"fuelImportMessage":"fineImportMessage");
-    const litres=isFuel?total(records,x=>x.quantity):0,amount=total(records,x=>x.amount),fines=records.filter(x=>x.type==="fine"),commissions=records.filter(x=>x.type==="commission");
-    let out='<div class="import-preview-summary"><b>Предпросмотр. В базу пока ничего не записано.</b><p>Распознано: '+analysis.records.length+'; новых: '+records.length+'; повторов: '+(analysis.records.length-records.length)+'. Формат: '+esc(analysis.schema.mode)+'.</p>';
-    out+=isFuel?'<p>Будет добавлено: '+qty(litres)+' л на '+money(amount)+'.</p>':'<p>Штрафы: '+fines.length+' на '+money(total(fines,x=>x.amount))+'. Комиссии: '+commissions.length+' на '+money(total(commissions,x=>x.amount))+'.</p>';
+    const isFuel=kind==="fuel",old=isFuel?db.fuel:db.fines,items=[],seen=[];let finePlan=null;
+    if(isFuel){for(const entry of analysis.records){if(duplicate(old,entry.record)||duplicate(seen,entry.record))continue;items.push(entry);seen.push(entry.record);}}
+    else{finePlan=fineImportPlan(old,analysis.records);items.push(...finePlan.additions);}
+    const records=items.map(x=>x.record),removals=isFuel?[]:finePlan.removals,root=$(isFuel?"fuelImportPreview":"fineImportPreview"),button=$(isFuel?"commitFuelImport":"commitFineImport"),message=$(isFuel?"fuelImportMessage":"fineImportMessage");
+    const litres=isFuel?total(records,x=>x.quantity):0,amount=total(records,x=>x.amount),fines=records.filter(x=>x.type==="fine"),commissions=records.filter(x=>x.type==="commission"),removedFines=removals.filter(x=>x.type==="fine"),removedCommissions=removals.filter(x=>x.type==="commission");
+    let out='<div class="import-preview-summary"><b>Предпросмотр. В базу пока ничего не записано.</b><p>Распознано: '+analysis.records.length+'; новых: '+records.length+'; уже имеющихся совпадений: '+(analysis.records.length-records.length)+'. Формат: '+esc(analysis.schema.mode)+'.</p>';
+    out+=isFuel?'<p>Будет добавлено: '+qty(litres)+' л на '+money(amount)+'.</p>':'<p>Новые штрафы: '+fines.length+' на '+money(total(fines,x=>x.amount))+'. Новые комиссии: '+commissions.length+' на '+money(total(commissions,x=>x.amount))+'.</p><p>Лишние совпадающие записи в базе: '+removals.length+' (штрафы: '+removedFines.length+', комиссии: '+removedCommissions.length+'). При подтверждении они будут удалены, чтобы убрать повторный учёт.</p>';
     out+='<p>Строк с замечаниями: '+analysis.issues.length+'.</p></div><div class="table-wrap"><table><thead><tr><th>Строка</th><th>Дата</th><th>Машина</th><th>'+(isFuel?"Литры":"Тип")+'</th><th>Сумма</th><th>Описание</th></tr></thead><tbody>';
     out+=items.slice(0,12).map(x=>'<tr><td>'+x.rowNumber+'</td><td>'+dateRu(x.record.date)+'</td><td>'+esc(x.record.vehicle)+'</td><td>'+(isFuel?qty(x.record.quantity)+" л":(x.record.type==="fine"?"Штраф":"Комиссия"))+'</td><td>'+money(x.record.amount)+'</td><td>'+esc(isFuel?x.record.station:x.record.description)+'</td></tr>').join("");
     out+='</tbody></table></div>';if(records.length>12)out+='<p class="help">Показаны первые 12 строк. Итог рассчитан по всем новым записям.</p>';
     if(analysis.issues.length)out+='<p class="help">Замечания: '+analysis.issues.slice(0,5).map(x=>"строка "+x.rowNumber+": "+esc(x.reason)).join("; ")+'</p>';
-    if(!records.length)out+='<p class="message error">Нет новых записей для добавления.</p>';
-    root.innerHTML=out;button.disabled=records.length===0;message.className="message";message.textContent="Сверьте суммы и строки. Запись произойдёт только после отдельного подтверждения.";
-    if(isFuel)pendingFuelImport={records};else pendingFineImport={records};
+    if(!records.length&&!removals.length)out+='<p class="message error">Новых записей и лишних копий не обнаружено.</p>';
+    root.innerHTML=out;button.disabled=records.length===0&&removals.length===0;message.className="message";message.textContent=removals.length?"После подтверждения будут добавлены новые строки и удалены только лишние совпадающие копии из этого отчёта.":"Сверьте суммы и строки. Запись произойдёт только после отдельного подтверждения.";
+    if(isFuel)pendingFuelImport={records};else pendingFineImport={records,removals};
   }
     function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
   $("importFuel").onclick=async()=>{
@@ -671,10 +680,14 @@
     catch(error){msg.className="message error";msg.textContent=error.message;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;}
   };
   $("commitFineImport").onclick=()=>{
-    if(!pendingFineImport)return;const added=pendingFineImport.records.slice();for(const record of added)db.fines.push(record);
-    if(!added.length){toast("Новых записей нет.");return;}save();pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";
-    const f=added.filter(x=>x.type==="fine"),c=added.filter(x=>x.type==="commission");
-    $("fineImportMessage").textContent="Штрафы: "+f.length+" на "+money(total(f,x=>x.amount))+". Комиссии: "+c.length+" на "+money(total(c,x=>x.amount))+".";
+    if(!pendingFineImport)return;
+    const added=pendingFineImport.records.slice(),removals=pendingFineImport.removals||[],removeSet=new Set(removals);
+    if(!added.length&&!removeSet.size){toast("Изменений нет.");return;}
+    if(removeSet.size)db.fines=db.fines.filter(x=>!removeSet.has(x));
+    for(const record of added)db.fines.push(record);
+    save();pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";
+    const f=added.filter(x=>x.type==="fine"),c=added.filter(x=>x.type==="commission"),rf=removals.filter(x=>x.type==="fine"),rc=removals.filter(x=>x.type==="commission");
+    $("fineImportMessage").textContent="Добавлено штрафов: "+f.length+" на "+money(total(f,x=>x.amount))+". Комиссий: "+c.length+" на "+money(total(c,x=>x.amount))+". Удалено лишних копий: "+removals.length+" (штрафы: "+rf.length+", комиссии: "+rc.length+").";
   };
   $("fuelFile").addEventListener("change",()=>{pendingFuelImport=null;$("fuelImportPreview").innerHTML="";$("commitFuelImport").disabled=true;$("fuelImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
   $("fineFile").addEventListener("change",()=>{pendingFineImport=null;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;$("fineImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
