@@ -287,8 +287,8 @@
   $("tripMessage").textContent="Рейс сохранён.";toast("Рейс добавлен.");
   };
   $("fuelControlMonth").addEventListener("change",renderFuelControl);
-  $("fuelVehicle").addEventListener("change",()=>{renderTables();renderSummaries();});
-  $("fineVehicle").addEventListener("change",()=>{renderTables();renderSummaries();});
+  
+  
   $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
   $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин Государственные номера. Дополнительные карточки можно добавить в следующем обновлении.");
   function parseNum(x){if(typeof x==="number")return x;let s=String(x??"").replace(/\s/g,"").replace(",",".").replace(/[^\d.-]/g,"");return Number(s)||0;}
@@ -353,8 +353,11 @@
   ["fuelVehicle","fineVehicle","manualFineVehicle","financeVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle"].forEach(options);
   options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
   $("fuelVehicle").value=selectedVehicle;$("fineVehicle").value=selectedVehicle;$("manualFineVehicle").value=selectedVehicle;
-  $("fuelVehicle").addEventListener("change",()=>{renderTables();renderSummaries();});
-  $("fineVehicle").addEventListener("change",()=>{renderTables();renderSummaries();});
+  // Refresh all vehicle-dependent views whenever the selected plate changes.
+  $("fuelVehicle").addEventListener("change",()=>{selectedVehicle=$("fuelVehicle").value;renderAll();});
+  $("fineVehicle").addEventListener("change",()=>{selectedVehicle=$("fineVehicle").value;renderAll();});
+  
+  
   ["manualFineDate","financeDate","repairDate","dailyReportDate","driverPayDate","unexpectedDate"].forEach(id=>$(id).value=todayISO());
   $("dailyReportDate").addEventListener("change",renderDailyReport);
   $("monthlyReportMonth").value=currentMonth();$("monthlyReportMonth").addEventListener("change",renderMonthlyReport);$("exportMonthlyReport").onclick=exportMonthlyReport;
