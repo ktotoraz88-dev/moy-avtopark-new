@@ -485,32 +485,71 @@
   function findFineSchema(rows){
     for(let r=0;r<Math.min(rows.length,40);r++){
       const h=rows[r].map(normalizeHeader),date=headerIndex(h,[/^дата(?:\s|$)/,/date/]),fine=[],commission=[],generic=[];
-      for(let i=0;i<h.length;i++){const x=h[i];if(/номер|постановлен|протокол|идентификатор|госномер|регистрац|дата|время|статус|описан|тип наруш|скидк|оплачен|уплачен|остаток|возврат/.test(x))continue;
+      for(let i=0;i<h.length;i++){
+        const x=h[i];
+        if(/номер|постановлен|протокол|идентификатор|госномер|регистрац|дата|время|статус|описан|тип наруш|скидк|оплачен|уплачен|остаток|возврат/.test(x))continue;
         if(/комисс/.test(x)&&(/сумм|размер|начислен|amount|руб/.test(x)||/^комиссия$/.test(x))){commission.push(i);continue;}
-        if(/штраф/.test(x)&&(/сумм|размер|начислен|amount|руб/.test(x)||/^штраф$/.test(x))){fine.push(i);continue;}
+        if(/штраф/.test(x)&&(/сумм|размер|начислен|amount|руб/.test(x)||/^штрафы?$/.test(x))){fine.push(i);continue;}
         if(/сумм|начислен|к оплат|размер|amount|руб/.test(x))generic.push(i);
       }
-      if(date>=0&&(fine.length+commission.length+generic.length))return {mode:"По заголовкам",headerIndex:r,dateIndex:date,fineAmountIndices:fine,commissionAmountIndices:commission,genericAmountIndices:generic};
+      if(fine.length||commission.length)return {mode:"По заголовкам: отдельные столбцы штрафа и комиссии",headerIndex:r,dateIndex:date,fineAmountIndices:fine,commissionAmountIndices:commission,genericAmountIndices:generic};
+      if(date>=0&&generic.length)return {mode:"По заголовкам: дата и общая сумма",headerIndex:r,dateIndex:date,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:generic};
     }
     return {mode:"Без заголовков: одна однозначная сумма",headerIndex:-1,dateIndex:-1,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:[]};
   }
-  function fineRecord(row,s){
-    if(!row||!row.some(x=>String(x??"").trim()))return {reason:"Пустая строка"};
-    const type=classifyFineRow(row);if(!type)return {reason:"Не штраф/комиссия"};
-    let dateIndex=s.dateIndex,date=dateIndex>=0?parseDateCell(row[dateIndex]):"";
-    if(!date){dateIndex=-1;for(let i=0;i<row.length;i++){const c=row[i],isDate=c instanceof Date||(typeof c==="string"&&/^\s*(?:\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})/.test(c));if(isDate){date=parseDateCell(c,false);if(date){dateIndex=i;break;}}}if(!date&&typeof row[0]==="number"){date=parseDateCell(row[0],true);if(date)dateIndex=0;}}
-    if(!date)return {reason:"Не распознана дата"};
-    const cols=type==="commission"?(s.commissionAmountIndices.length?s.commissionAmountIndices:s.genericAmountIndices):(s.fineAmountIndices.length?s.fineAmountIndices:s.genericAmountIndices);
-    let amount=0;
-    if(cols.length){const vals=cols.map(i=>parseNum(row[i])).filter(x=>x>0);if(vals.length===1)amount=vals[0];else if(vals.length>1)return {reason:"Несколько суммовых столбцов заполнены — неоднозначно"};}
-    else{const candidates=[];for(let i=0;i<row.length;i++){if(i===dateIndex)continue;const raw=String(row[i]??"").trim();if(!raw||/^\[.*\]$/.test(raw)||/^\d+\s*\/\s*\d+$/.test(raw))continue;const val=parseNum(row[i]),numeric=typeof row[i]==="number"||/[,.]/.test(raw)||/\s/.test(raw)||/[₽р]/i.test(raw);if(val>0&&numeric)candidates.push(val);}if(candidates.length===1)amount=candidates[0];else if(candidates.length>1)return {reason:"Несколько возможных сумм — невозможно выбрать безопасно"};}
-    if(!(amount>0))return {reason:"Сумма не определена"};
-    const description=row.filter((x,i)=>String(x??"").trim()&&i!==dateIndex).map(x=>String(x).trim()).join(" · ");
-    return {record:{id:crypto.randomUUID(),vehicle:importVehicle(row,"fineVehicle"),type,date,amount:Math.round(amount*100)/100,description:description.slice(0,240)}};
+  function fineDateInfo(row,s){
+    if(s.dateIndex>=0){const date=parseDateCell(row[s.dateIndex]);if(date)return {date,index:s.dateIndex};}
+    for(let i=0;i<row.length;i++){
+      const c=row[i],isDate=c instanceof Date||(typeof c==="string"&&/^\s*(?:\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})/.test(c));
+      if(isDate){const date=parseDateCell(c,false);if(date)return {date,index:i};}
+    }
+    return {date:"",index:s.dateIndex};
+  }
+  function fineImportRecord(row,dateInfo,type,amount,amountIndices){
+    const description=row.filter((x,i)=>String(x??"").trim()&&i!==dateInfo.index&&!amountIndices.includes(i)).map(x=>String(x).trim()).join(" · ");
+    return {id:crypto.randomUUID(),vehicle:importVehicle(row,"fineVehicle"),type,date:dateInfo.date,amount:Math.round(amount*100)/100,description:description.slice(0,240)};
   }
   function analyseFineRows(rows){
-    const schema=findFineSchema(rows),records=[],issues=[];rows.forEach((row,i)=>{if(i===schema.headerIndex)return;const x=fineRecord(row,schema);if(x.record)records.push({rowNumber:i+1,record:x.record});else if(x.reason!=="Не штраф/комиссия"&&x.reason!=="Пустая строка")issues.push({rowNumber:i+1,reason:x.reason});});
-    if(!records.length)throw new Error("Не найдены однозначные строки штрафов или комиссий. База не изменена. Проверьте столбцы «Дата», «Сумма штрафа», «Комиссия».");
+    const schema=findFineSchema(rows),records=[],issues=[];
+    const hasTypedColumns=schema.fineAmountIndices.length>0||schema.commissionAmountIndices.length>0;
+    rows.forEach((row,i)=>{
+      if(i===schema.headerIndex||!row||!row.some(x=>String(x??"").trim()))return;
+      if(hasTypedColumns){
+        const dateInfo=fineDateInfo(row,schema);
+        if(!dateInfo.date){if(row.some((x,j)=>[...schema.fineAmountIndices,...schema.commissionAmountIndices].includes(j)&&parseNum(x)>0))issues.push({rowNumber:i+1,reason:"Не распознана дата"});return;}
+        let found=0;
+        for(const [type,indices,label] of [["fine",schema.fineAmountIndices,"штрафа"],["commission",schema.commissionAmountIndices,"комиссии"]]){
+          const values=indices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
+          if(values.length>1){issues.push({rowNumber:i+1,reason:"Заполнено несколько столбцов суммы "+label+" — строка пропущена"});continue;}
+          if(values.length===1){records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,values[0].amount,indices)});found++;}
+        }
+        if(!found&&row.some(x=>String(x??"").trim()))issues.push({rowNumber:i+1,reason:"В столбцах суммы штрафа и комиссии нет положительной суммы"});
+        return;
+      }
+      const type=classifyFineRow(row);if(!type)return;
+      const dateInfo=fineDateInfo(row,schema);if(!dateInfo.date){issues.push({rowNumber:i+1,reason:"Не распознана дата"});return;}
+      const cols=schema.genericAmountIndices;
+      let amount=0;
+      if(cols.length){
+        const vals=cols.map(index=>parseNum(row[index])).filter(x=>x>0);
+        if(vals.length===1)amount=vals[0];
+        else if(vals.length>1){issues.push({rowNumber:i+1,reason:"Несколько суммовых столбцов заполнены — неоднозначно"});return;}
+      }else{
+        const candidates=[];
+        for(let j=0;j<row.length;j++){
+          if(j===dateInfo.index)continue;
+          const raw=String(row[j]??"").trim();
+          if(!raw||/^\[.*\]$/.test(raw)||/^\d+\s*\/\s*\d+$/.test(raw))continue;
+          const val=parseNum(row[j]),numeric=typeof row[j]==="number"||/[,.]/.test(raw)||/\s/.test(raw)||/[₽р]/i.test(raw);
+          if(val>0&&numeric)candidates.push(val);
+        }
+        if(candidates.length===1)amount=candidates[0];
+        else if(candidates.length>1){issues.push({rowNumber:i+1,reason:"Несколько возможных сумм — невозможно выбрать безопасно"});return;}
+      }
+      if(!(amount>0)){issues.push({rowNumber:i+1,reason:"Сумма не определена"});return;}
+      records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,amount,cols)});
+    });
+    if(!records.length)throw new Error("Не найдены строки с датой и суммой штрафа или комиссии. Парсер ищет отдельные столбцы «Сумма штрафа/Штрафы» и «Комиссия» и берёт суммы напрямую из них. База не изменена. Проверьте заголовки и формат даты.");
     return {schema,records,issues};
   }
   function renderImportPreview(kind,analysis){
