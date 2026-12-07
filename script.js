@@ -595,11 +595,10 @@
           if(values.length>1){issues.push({rowNumber:i+1,reason:"Заполнено несколько столбцов суммы "+label+" — строка пропущена"});continue;}
           if(values.length===1){records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,values[0].amount,indices)});found++;}
         }
-        // В отчётах нередко рядом с типизированным столбцом присутствует
-        // ещё одна общая сумма. Не игнорируем её: относим по тексту строки,
-        // только если тип однозначен и найден ровно один положительный общий столбец.
+        // Общая сумма рядом с уже заполненным типизированным столбцом
+        // обычно повторяет ту же операцию. Не создаём по ней вторую запись.
         const rowType=classifyFineRow(row);
-        if(rowType&&schema.genericAmountIndices.length){
+        if(!found&&rowType&&schema.genericAmountIndices.length){
           const genericValues=schema.genericAmountIndices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
           if(genericValues.length===1){
             records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,rowType,genericValues[0].amount,[...schema.fineAmountIndices,...schema.commissionAmountIndices,...schema.genericAmountIndices])});found++;
@@ -638,7 +637,17 @@
     }
     return {schema,records,issues};
   }
-  function fineFingerprint(x){return JSON.stringify([x.vehicle,x.date,x.type,Number(x.amount),x.description||""]);}
+  function fineFingerprint(x){
+    const amount=Math.round((parseNum(x.amount)||0)*100)/100;
+    // Старые версии импорта могли добавлять «Цена, руб» в описание,
+    // хотя сумма уже хранилась отдельно. Убираем из ключа только числовой
+    // фрагмент, равный сумме операции, чтобы найти старую копию при сверке.
+    const description=String(x.description||"").split(/\\s*[·|]\\s*/).filter(part=>{
+      const value=parseNum(part),numeric=/^[\\d\\s\\u00a0\\u202f.,-]+(?:\\s*(?:₽|р\\.?|руб\\.?))?$/i.test(part.trim());
+      return !(numeric&&Math.abs(value-amount)<0.005);
+    }).map(normalizeCell).filter(Boolean).join(" · ");
+    return JSON.stringify([x.vehicle,x.date,x.type,amount,description]);
+  }
   function fineImportPlan(existing,incoming){
     const existingByKey=new Map(),incomingCounts=new Map(),seen=new Map(),additions=[],removals=[];
     for(const x of existing){const k=fineFingerprint(x),list=existingByKey.get(k)||[];list.push(x);existingByKey.set(k,list);}
