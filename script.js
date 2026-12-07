@@ -424,13 +424,16 @@
   function normalizeHeader(v){return normalizeCell(v).replace(/[№#]/g," ").replace(/[^a-zа-я0-9]+/g," ").replace(/\s+/g," ").trim();}
   function importVehicle(row,selectorId){const norm=v=>String(v??"").toUpperCase().replace(/[\s-]/g,"");for(const cell of row){const t=norm(cell),found=VEHICLES.find(v=>t===norm(v)||t.includes(norm(v)));if(found)return found;}return $(selectorId)?.value||VEHICLES[0];}
   function parseDateCell(v,allowSerial=true){
-    if(v instanceof Date&&!isNaN(v.getTime()))return v.getUTCFullYear()+"-"+String(v.getUTCMonth()+1).padStart(2,"0")+"-"+String(v.getUTCDate()).padStart(2,"0");
-    if(typeof v==="number"){if(!allowSerial||v<20000||v>80000||!window.XLSX)return "";const d=XLSX.SSF.parse_date_code(v);return d?String(d.y)+"-"+String(d.m).padStart(2,"0")+"-"+String(d.d).padStart(2,"0"):"";}
-    const s=String(v??"").trim();let m=s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:\D|$)/);
-    if(m)return m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0");
+    const valid=(y,m,d)=>{const dt=new Date(Date.UTC(y,m-1,d));return y>=1900&&y<=2100&&dt.getUTCFullYear()===y&&dt.getUTCMonth()===m-1&&dt.getUTCDate()===d;};
+    const iso=(y,m,d)=>valid(Number(y),Number(m),Number(d))?String(y).padStart(4,"0")+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";
+    if(v instanceof Date&&!isNaN(v.getTime()))return iso(v.getUTCFullYear(),v.getUTCMonth()+1,v.getUTCDate());
+    if(typeof v==="number"){if(!allowSerial||v<1||v>100000||!window.XLSX)return "";const d=XLSX.SSF.parse_date_code(v);return d?iso(d.y,d.m,d.d):"";}
+    const s=String(v??"").trim();let m=s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:[T\s].*)?$/);
+    if(m)return iso(m[1],m[2],m[3]);
     m=s.match(/(?:^|\D)(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})(?:\D|$)/);
-    if(!m)return "";const y=m[3].length===2?"20"+m[3]:m[3],d=Number(m[1]),mo=Number(m[2]),yr=Number(y);
-    return d>=1&&d<=31&&mo>=1&&mo<=12&&yr>=2000&&yr<=2100?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";
+    if(!m)return "";
+    let year=m[3];if(year.length===2)year=Number(year)<=30?"20"+year:"19"+year;
+    return iso(year,m[2],m[1]);
   }
   function parseDelimitedLine(line,delimiter){const out=[];let cell="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(cell);cell="";}else cell+=ch;}out.push(cell);return out;}
   async function readRows(file,kind=""){
