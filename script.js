@@ -42,23 +42,26 @@
   VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
   let selectedVehicle = VEHICLES[0];
 
+  const DATA_ARRAYS=["vehicles","fuel","fines","finance","drivers","repairs","trips","leasing","vehicleCosts","maintenancePlans"];
+  function recordKey(x){if(x&&x.id!=null)return "id:"+String(x.id);if(x&&x.number)return "vehicle:"+String(x.number);return "json:"+JSON.stringify(x);}
+  function mergeRecords(local,remote){const out=[],seen=new Set();for(const x of [...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])]){const k=recordKey(x);if(!seen.has(k)){seen.add(k);out.push(x);}}return out;}
+  function mergeFleetData(local,remote){
+    const a=local&&typeof local==="object"?local:{},b=remote&&typeof remote==="object"?remote:{},out={...b,...a};
+    for(const key of DATA_ARRAYS)out[key]=mergeRecords(a[key],b[key]);
+    for(const key of ["fuelNorms","monthlyMileage","depreciationRates"])out[key]={...(b[key]&&typeof b[key]==="object"?b[key]:{}),...(a[key]&&typeof a[key]==="object"?a[key]:{})};
+    return out;
+  }
   function save(){
     localStorage.setItem(KEY,JSON.stringify(db)); renderAll();
-    if (cloudReady) {
-      clearTimeout(cloudTimer);
-      cloudTimer=setTimeout(()=>syncToCloud(),700);
-    }
+    if(cloudReady){clearTimeout(cloudTimer);cloudTimer=setTimeout(()=>syncToCloud(),700);}
   }
   async function syncToCloud(){
-    if(!cloudReady || cloudBusy || !cloud) return;
+    if(!cloudReady||cloudBusy||!cloud)return;
     cloudBusy=true;
     try{
-      const {error}=await cloud.from("fleet_app_data").upsert(
-        {user_id:SHARED_FLEET_ID,data:db,updated_at:new Date().toISOString()},
-        {onConflict:"user_id"}
-      );
-      if(error) throw error;
-      setCloudStatus("Синхронизировано");
+      const {data,error}=await cloud.from("fleet_app_data").upsert({user_id:SHARED_FLEET_ID,data:db,updated_at:new Date().toISOString()},{onConflict:"user_id"});
+      if(error)throw error;
+      setCloudStatus("Синхронизировано · данные объединены");
     }catch(e){setCloudStatus("Ошибка синхронизации: "+e.message);}
     finally{cloudBusy=false;}
   }
@@ -66,36 +69,30 @@
   async function initCloud(){
     if(!cloud){setCloudStatus("Не удалось загрузить облачную библиотеку");return;}
     setCloudStatus("Подключаюсь к облаку…");
-    const cloudController = new AbortController();
-    const cloudTimeout = setTimeout(()=>cloudController.abort(),12000);
+    const cloudController=new AbortController(),cloudTimeout=setTimeout(()=>cloudController.abort(),12000);
     try{
       const {data,error}=await cloud.from("fleet_app_data").select("data").eq("user_id",SHARED_FLEET_ID).maybeSingle().abortSignal(cloudController.signal);
-      if(error) throw error;
-      if(data?.data && typeof data.data==="object"){
-        db=data.data;
+      if(error)throw error;
+      if(data?.data&&typeof data.data==="object"){
+        db=mergeFleetData(db,data.data);
         migrateVehicleNames(db);
-        for(const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips","leasing","vehicleCosts","maintenancePlans"])if(!Array.isArray(db[k]))db[k]=[];
+        for(const k of DATA_ARRAYS)if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
         if(!db.monthlyMileage||typeof db.monthlyMileage!=="object")db.monthlyMileage={};
         if(!db.depreciationRates||typeof db.depreciationRates!=="object")db.depreciationRates={};
-        if(!Array.isArray(db.maintenancePlans))db.maintenancePlans=[];
-        if(!Array.isArray(db.trips))db.trips=[];
-        if(!Array.isArray(db.leasing))db.leasing=[];
-        delete db.engineHours; db.vehicles.forEach(v=>{if(v&&typeof v==="object")delete v.engineHours;});
+        delete db.engineHours;db.vehicles.forEach(v=>{if(v&&typeof v==="object")delete v.engineHours;});
         VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
-        localStorage.setItem(KEY,JSON.stringify(db));
-        renderAll();
-        cloudReady=true;
-        setCloudStatus("Облачные данные загружены");
+        localStorage.setItem(KEY,JSON.stringify(db));renderAll();cloudReady=true;await syncToCloud();
+        setCloudStatus("Облачные и локальные данные объединены");
       }else{
-        cloudReady=true;
-        await syncToCloud();
-        setCloudStatus("Данные этого устройства загружены в облако");
+        // Never create/overwrite the shared cloud row automatically when it is missing.
+        cloudReady=false;
+        localStorage.setItem(KEY,JSON.stringify(db));
+        setCloudStatus("Облачная запись не найдена. Автозапись заблокирована для защиты данных.");
       }
     }catch(e){
-      setCloudStatus(e.name==="AbortError"||cloudController.signal.aborted
-        ?"Тайм-аут облака (12 сек.): проверь интернет или доступ Supabase"
-        :"Ошибка облака: "+e.message);
+      cloudReady=false;
+      setCloudStatus(e.name==="AbortError"||cloudController.signal.aborted?"Тайм-аут облака (12 сек.): облачные записи не изменены":"Ошибка облака: "+e.message);
     }finally{clearTimeout(cloudTimeout);}
   }
   function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
