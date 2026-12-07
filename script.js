@@ -563,10 +563,10 @@
         const commissionRowType=classifyFineRow(row);
         const commissionAlreadyInDedicatedColumn=schema.commissionAmountIndices.some(index=>parseNum(row[index])>0);
         const commissionAlreadyInGenericColumn=schema.genericAmountIndices.some(index=>parseNum(row[index])>0);
-        // Некоторые выгрузки ППР подписывают числовой столбец как «Штрафы»,
-        // хотя отдельная строка явно помечена «комиссия». Переклассифицируем
-        // только такую строку; обычные строки штрафов остаются без изменений.
-        const commissionFallback=commissionRowType==="commission"&&!commissionAlreadyInDedicatedColumn&&!commissionAlreadyInGenericColumn;
+        // If a row explicitly identifies a bank commission, its amount may be
+        // under a generic/fine-labelled amount header in vendor exports.
+        // Prefer commission classification for that row only; don't alter fine rows.
+        const commissionFallback=commissionRowType==="commission"&&!commissionAlreadyInDedicatedColumn;
         for(const [baseType,indices,label] of [["fine",schema.fineAmountIndices,"штрафа"],["commission",schema.commissionAmountIndices,"комиссии"]]){
           const type=baseType==="fine"&&commissionFallback?"commission":baseType;
           const values=indices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
