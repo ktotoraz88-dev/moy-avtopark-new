@@ -402,7 +402,7 @@
   $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин Государственные номера. Дополнительные карточки можно добавить в следующем обновлении.");
   function parseNum(x){
     if(typeof x==="number")return Number.isFinite(x)?x:0;
-    let s=String(x??"").trim().replace(/[\s\u00a0\u202f]/g,"").replace(/[₽руб.р]/gi,"").replace(/[^0-9,.-]/g,"");
+    let s=String(x??"").trim().replace(/[\s\u00a0\u202f]/g,"").replace(/[^0-9,.-]/g,"");
     if(!s||s==="-"||s==="."||s===",")return 0;
     const comma=s.lastIndexOf(","),dot=s.lastIndexOf(".");
     if(comma>=0&&dot>=0){
