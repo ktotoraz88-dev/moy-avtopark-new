@@ -639,11 +639,12 @@
   }
   function fineFingerprint(x){
     const amount=Math.round((parseNum(x.amount)||0)*100)/100;
-    // Старые версии импорта могли добавлять «Цена, руб» в описание,
-    // хотя сумма уже хранилась отдельно. Убираем из ключа только числовой
-    // фрагмент, равный сумме операции, чтобы найти старую копию при сверке.
-    const description=String(x.description||"").split(/\\s*[·|]\\s*/).filter(part=>{
-      const value=parseNum(part),numeric=/^[\\d\\s\\u00a0\\u202f.,-]+(?:\\s*(?:₽|р\\.?|руб\\.?))?$/i.test(part.trim());
+    // В старых версиях импорта «Цена, руб» могла попасть в описание,
+    // хотя та же сумма уже сохранена в amount. Разбиваем описание по
+    // разделителям независимо от пробелов и убираем только числовую часть,
+    // совпадающую с суммой операции. Так повторный импорт сможет найти старые копии.
+    const description=String(x.description||"").split(/[·|]/).map(part=>part.trim()).filter(part=>{
+      const value=parseNum(part),numeric=/^[\d\s\u00a0\u202f.,-]+(?:\s*(?:₽|р\.?|руб\.?))?$/i.test(part.trim());
       return !(numeric&&Math.abs(value-amount)<0.005);
     }).map(normalizeCell).filter(Boolean).join(" · ");
     return JSON.stringify([x.vehicle,x.date,x.type,amount,description]);
