@@ -433,7 +433,7 @@
     return d>=1&&d<=31&&mo>=1&&mo<=12&&yr>=2000&&yr<=2100?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";
   }
   function parseDelimitedLine(line,delimiter){const out=[];let cell="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(cell);cell="";}else cell+=ch;}out.push(cell);return out;}
-  async function readRows(file){
+  async function readRows(file,kind=""){
     if(!file)throw new Error("Сначала выберите Excel- или CSV-файл.");
     const buffer=await file.arrayBuffer(),name=String(file.name||"").toLowerCase();
     if(name.endsWith(".csv")||name.endsWith(".txt")){
@@ -445,9 +445,28 @@
       return lines.map(line=>parseDelimitedLine(line,scores[0].d));
     }
     if(!window.XLSX)throw new Error("Не загрузилась библиотека Excel. Обновите страницу и проверьте интернет.");
-    const wb=XLSX.read(buffer,{type:"array",cellDates:true}),sheet=wb.Sheets[wb.SheetNames[0]];
-    if(!sheet)throw new Error("В файле нет листа с данными.");
-    return XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:true});
+    const wb=XLSX.read(buffer,{type:"array",cellDates:true});
+    if(!wb.SheetNames.length)throw new Error("В файле нет листов с данными.");
+    const sheets=wb.SheetNames.map(name=>({name,rows:XLSX.utils.sheet_to_json(wb.Sheets[name],{header:1,defval:"",raw:true})}));
+    if(kind==="fines"&&sheets.length>1){
+      const score=rows=>{
+        let best=0;
+        for(const row of rows.slice(0,100)){
+          const h=row.map(normalizeHeader);
+          const hasDate=h.some(x=>/дата|date/.test(x));
+          const hasFine=h.some(x=>/штраф/.test(x));
+          const hasCommission=h.some(x=>/комисс/.test(x));
+          const hasAmount=h.some(x=>/сумм|размер|начислен|к оплат|amount|руб/.test(x));
+          best=Math.max(best,(hasDate?5:0)+(hasFine?4:0)+(hasCommission?4:0)+(hasAmount?1:0));
+        }
+        const dataRows=rows.filter(row=>row.some(x=>String(x??"").trim())).length;
+        return best+Math.min(dataRows,100)/1000;
+      };
+      sheets.sort((a,b)=>score(b.rows)-score(a.rows));
+    }
+    const selected=sheets[0];
+    if(!selected||!selected.rows.length)throw new Error("На листах Excel нет строк с данными.");
+    return selected.rows;
   }
   function headerIndex(h,patterns){for(let i=0;i<h.length;i++)if(patterns.some(p=>p.test(h[i])))return i;return -1;}
   function isFuelProduct(v){const s=normalizeCell(v);return s.startsWith("дт")||/дизел|diesel|gasoil|газойл/.test(s);}
@@ -498,10 +517,17 @@
     return {mode:"Без заголовков: одна однозначная сумма",headerIndex:-1,dateIndex:-1,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:[]};
   }
   function fineDateInfo(row,s){
-    if(s.dateIndex>=0){const date=parseDateCell(row[s.dateIndex]);if(date)return {date,index:s.dateIndex};}
+    if(s.dateIndex>=0){const date=parseDateCell(row[s.dateIndex],true);if(date)return {date,index:s.dateIndex};}
     for(let i=0;i<row.length;i++){
-      const c=row[i],isDate=c instanceof Date||(typeof c==="string"&&/^\s*(?:\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})/.test(c));
-      if(isDate){const date=parseDateCell(c,false);if(date)return {date,index:i};}
+      const c=row[i];
+      if(c instanceof Date){const date=parseDateCell(c,false);if(date)return {date,index:i};}
+      if(typeof c==="number"&&c>=20000&&c<=80000){const date=parseDateCell(c,true);if(date)return {date,index:i};}
+      if(typeof c==="string"){
+        const raw=c.trim();
+        const isDate=/^\s*(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})(?:\D|$)/.test(raw);
+        if(isDate){const date=parseDateCell(raw,false);if(date)return {date,index:i};}
+        if(/^\d{5}(?:[.,]\d+)?$/.test(raw)){const date=parseDateCell(Number(raw.replace(",",".")),true);if(date)return {date,index:i};}
+      }
     }
     return {date:"",index:s.dateIndex};
   }
@@ -549,7 +575,11 @@
       if(!(amount>0)){issues.push({rowNumber:i+1,reason:"Сумма не определена"});return;}
       records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,amount,cols)});
     });
-    if(!records.length)throw new Error("Не найдены строки с датой и суммой штрафа или комиссии. Парсер ищет отдельные столбцы «Сумма штрафа/Штрафы» и «Комиссия» и берёт суммы напрямую из них. База не изменена. Проверьте заголовки и формат даты.");
+    if(!records.length){
+      const header=schema.headerIndex>=0?rows[schema.headerIndex].map(x=>String(x??"").trim()).filter(Boolean).join(" | "):"заголовок не определён";
+      const hints=issues.slice(0,4).map(x=>"строка "+x.rowNumber+": "+x.reason).join("; ");
+      throw new Error("Не найдены строки с распознанной датой и суммой. Заголовки: "+header+". "+(hints?"Причины: "+hints+". ":"")+"Проверяются даты Excel, ДД.ММ.ГГГГ, ДД-ММ-ГГГГ и ГГГГ-ММ-ДД. База не изменена.");
+    }
     return {schema,records,issues};
   }
   function renderImportPreview(kind,analysis){
@@ -579,7 +609,7 @@
   };
   $("importFines").onclick=async()=>{
     const msg=$("fineImportMessage");
-    try{pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";msg.className="message";msg.textContent="Проверяю файл. Данные не сохраняются…";renderImportPreview("fine",analyseFineRows(await readRows($("fineFile").files[0])));}
+    try{pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";msg.className="message";msg.textContent="Проверяю файл. Данные не сохраняются…";renderImportPreview("fine",analyseFineRows(await readRows($("fineFile").files[0],"fines")));}
     catch(error){msg.className="message error";msg.textContent=error.message;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;}
   };
   $("commitFineImport").onclick=()=>{
