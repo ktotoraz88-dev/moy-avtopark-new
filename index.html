@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101827">
   <title>Мой автопарк</title>
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -138,6 +138,6 @@
       <footer>Мой автопарк · <span id="footerYear"></span></footer>
     </main>
   </div><script>
-  (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){meta.content=desktop?"width=1100, initial-scale=0.35":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
+  (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1100, initial-scale=0.35, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
   </script><div class="toast" id="toast"></div><script src="script.js?v=53"></script><script src="gps.js?v=14"></script>
 </body></html>
