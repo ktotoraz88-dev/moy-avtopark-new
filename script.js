@@ -193,11 +193,12 @@ function dedupeVehicleSnapshots(records){
     const income=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount);
     const overhead=income*OVERHEAD_RATE;
     const financeExpenses=sumFin(v,"expense");
+    const driverSalaryTotal=total(vFinance(v).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount);
     const depreciation=depreciationForAll(v);
     const categories=[
       ["Топливо",sumFuel(v)],["Штрафы",sumFine(v,"fine")],["Комиссии",sumFine(v,"commission")],
       ["Ремонты",sumRepair(v)],["Лизинг",sumLeasing(v)],["Документы и прочее",sumVehicleCosts(v)],
-      ["Финансовые расходы",financeExpenses],["Амортизация (оценка)",depreciation],["Накладные 15%",overhead]
+      ["Зарплата водителя",driverSalaryTotal],["Прочие финансовые расходы",financeExpenses-driverSalaryTotal],["Амортизация (оценка)",depreciation],["Накладные 15%",overhead]
     ];
     const expenseTotal=categories.reduce((a,x)=>a+x[1],0);
     const operations=[
@@ -217,6 +218,8 @@ function dedupeVehicleSnapshots(records){
       '<div class="section-toolbar" style="margin:18px 0 0"><p>Загрузить отчёт именно для '+v+'</p><div><button class="btn btn-ghost" id="vehicleFuelGo">Загрузить топливо</button> <button class="btn btn-ghost" id="vehicleFineGo">Загрузить штрафы</button></div></div>';
     $("vehicleFuelGo").onclick=()=>{navigate("fuel");$("fuelVehicle").value=v;};
     $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=v;};
+    $("vehicleDetail").insertAdjacentHTML("beforeend",'<div class="panel manual-panel" style="margin-top:16px"><h3>Зарплата водителя · '+v+'</h3><div class="form-grid"><label>Дата выплаты<input type="date" id="fleetSalaryDate" value="'+todayISO()+'"></label><label>Сумма, ₽<input type="number" min="0.01" step="0.01" id="fleetSalaryAmount" placeholder="Введите сумму"></label><label>Водитель / комментарий<input id="fleetSalaryDriver" placeholder="ФИО водителя"></label></div><button class="btn btn-primary" id="fleetAddSalary">Учесть зарплату как расход</button><p class="help">Сохранение добавит расход в финансы этой машины и сразу пересчитает финансовый результат.</p></div>');
+    $("fleetAddSalary").onclick=()=>{const amount=parseNum($("fleetSalaryAmount").value);if(amount<=0){toast("Введите сумму зарплаты больше нуля.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:v,type:"expense",category:"Зарплата водителя",amount,date:$("fleetSalaryDate").value||todayISO(),description:$("fleetSalaryDriver").value.trim()||"Выплата зарплаты водителю"});save();toast("Зарплата "+money(amount)+" учтена как расход.");};
   }
   function renderTables(){
     $("fuelTable").innerHTML=db.fuel.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.product||"ДТ")}</td><td>${qty(x.quantity)} л</td><td>${money(x.amount)}</td><td>${esc(x.station||"—")}</td><td><button class="text-btn" data-delete-record="fuel" data-record-index="${db.fuel.indexOf(x)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Пока нет записей</td></tr>';
