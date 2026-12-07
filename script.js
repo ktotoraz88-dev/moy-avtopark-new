@@ -220,7 +220,7 @@
       const exp=sumFin(v,"expense"),fuelCost=sumFuel(v),fine=sumFine(v,"fine"),commission=sumFine(v,"commission");
       const repair=sumRepair(v),leasing=sumLeasing(v),vehicleCosts=sumVehicleCosts(v),depreciation=depreciationForAll(v);
       const overhead=inc*OVERHEAD_RATE,allExp=exp+fuelCost+fine+commission+repair+leasing+vehicleCosts+depreciation+overhead;
-      return `<tr><td><b>${v}</b></td><td>${qty(total(vFuel(v),x=>x.quantity))}</td><td>${money(fuelCost)}</td><td>${money(fine)}</td><td>${money(commission)}</td><td>${money(repair+leasing+vehicleCosts+depreciation+overhead)}</td><td>${money(inc)}</td><td>${money(allExp)}</td><td class="${inc-allExp>=0?"positive":"negative"}">${money(inc-allExp)}</td></tr>`;
+      return `<tr><td><b>${v}</b></td><td>${qty(total(vFuel(v),x=>x.quantity))}</td><td>${money(fuelCost)}</td><td>${money(fine)}</td><td>${money(commission)}</td><td>${money(repair)}</td><td>${money(vehicleCosts)}</td><td>${money(leasing)}</td><td>${money(depreciation)}</td><td>${money(overhead)}</td><td>${money(inc)}</td><td>${money(allExp)}</td><td class="${inc-allExp>=0?"positive":"negative"}">${money(inc-allExp)}</td></tr>`;
     }).join("");
   }
   function renderFleetAlerts(){
@@ -536,7 +536,16 @@
     return {id:crypto.randomUUID(),vehicle,type:isCommission?"commission":"fine",date,amount:Math.round(amount*100)/100,description:desc.slice(0,240)};
   }
     function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
-  $("importFuel").onclick=async()=>{const msg=$("fuelImportMessage");msg.className="message";msg.textContent="Читаю файл…";try{const rows=await readRows($("fuelFile").files[0]);const parsed=rows.map(fuelRow).filter(Boolean);let added=0;for(const x of parsed)if(!duplicate(db.fuel,x)){db.fuel.push(x);added++;}save();msg.textContent=`Найдено строк: ${parsed.length}. Добавлено: ${added}. Пропущено дублей: ${parsed.length-added}. Машина: ${$("fuelVehicle").value}.`;if(!parsed.length){msg.className="message error";msg.textContent="Не нашёл строк с ДТ/ДТ2. Возможно, в файле другая структура или название топлива.";}}catch(e){msg.className="message error";msg.textContent=e.message;}};
+  $("importFuel").onclick=async()=>{
+    const msg=$("fuelImportMessage");msg.className="message";msg.textContent="Читаю файл…";
+    try{
+      const rows=await readRows($("fuelFile").files[0]),parsed=rows.map(fuelRow).filter(Boolean),added=[];
+      for(const x of parsed)if(!duplicate(db.fuel,x)){db.fuel.push(x);added.push(x);}
+      save();
+      msg.textContent=`Распознано строк: ${parsed.length}; добавлено новых: ${added.length}; дублей: ${parsed.length-added.length}. Новые записи: ${qty(total(added,x=>x.quantity))} л на ${money(total(added,x=>x.amount))}. Машина: ${$("fuelVehicle").value}. Сравните итог с отчётом ППР.`;
+      if(!parsed.length){msg.className="message error";msg.textContent="Не найдены строки ДТ/ДТ2. Проверьте формат ППР и расположение столбцов.";}
+    }catch(e){msg.className="message error";msg.textContent=e.message;}
+  };
   $("importFines").onclick=async()=>{
     const msg=$("fineImportMessage");msg.className="message";msg.textContent="Читаю файл…";
     try{
