@@ -885,7 +885,8 @@ function dedupeVehicleSnapshots(records){
   $("fineVehicle").addEventListener("change",()=>{selectedVehicle=$("fineVehicle").value;$("manualFineVehicle").value=selectedVehicle;renderAll();});
   
   
-  $("leasingDate").value=todayISO();\n  $("driverPeriod").value=currentMonth();
+  $("leasingDate").value=todayISO();
+  $("driverPeriod").value=currentMonth();
   $("vehicleCostDate").value=todayISO();
   $("depreciationMonth").value=currentMonth();
   ["manualFineDate","financeDate","repairDate","driverPayDate","unexpectedDate"].forEach(id=>{const el=$(id);if(el)el.value=todayISO();});
