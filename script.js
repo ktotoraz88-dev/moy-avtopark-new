@@ -320,7 +320,7 @@
       from=String(year)+"-01-01";to=String(year)+"-12-31";
     }else if(mode==="month"){
       const raw=$("reportMonth")?.value||currentMonth();
-      const m=/^\\d{4}-\\d{2}$/.test(raw)?raw:currentMonth();
+      const m=/^\d{4}-\d{2}$/.test(raw)?raw:currentMonth();
       from=m+"-01";
       to=m+"-"+String(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()).padStart(2,"0");
     }else if(mode==="day"){
