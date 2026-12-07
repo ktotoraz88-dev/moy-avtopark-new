@@ -8,6 +8,8 @@
   let cloudTimer = null, cloudBusy = false, cloudReady = false;
   const VEHICLES = ["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
   const $ = id => document.getElementById(id);
+  window.addEventListener("error",e=>{const el=document.getElementById("cloudStatus");if(el&&el.textContent.includes("Подключ"))el.textContent="Ошибка запуска JavaScript: "+(e.message||"неизвестная ошибка");});
+  window.addEventListener("unhandledrejection",e=>{const el=document.getElementById("cloudStatus");if(el&&el.textContent.includes("Подключ"))el.textContent="Ошибка JavaScript Promise: "+(e.reason?.message||String(e.reason||"неизвестная ошибка"));});
   const money = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0) + " ₽";
   const qty = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0);
   const todayISO = () => new Date().toISOString().slice(0,10);
@@ -739,6 +741,6 @@
   $("tripDate").value=todayISO();
   $("today").textContent=new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
   $("footerYear").textContent=new Date().getFullYear();
-  renderAll();
   initCloud();
+  try{renderAll();}catch(e){setCloudStatus("Ошибка запуска интерфейса: "+e.message);console.error("Мой автопарк startup render error",e);}
 })();
