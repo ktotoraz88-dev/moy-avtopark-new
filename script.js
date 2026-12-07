@@ -313,26 +313,62 @@
 
   function reportRange(){
     const mode=$("reportPeriodSelect")?.value||"all",today=todayISO();
-    let from="",to="9999-12-31";
-    if(mode==="year"){const y=Number($("reportYear")?.value)||new Date().getFullYear();from=y+"-01-01";to=y+"-12-31";}
-    else if(mode==="month"){const m=$("reportMonth")?.value||currentMonth();from=m+"-01";to=m+"-"+String(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()).padStart(2,"0");}
-    else if(mode==="day"){from=to=$("reportDay")?.value||today;}
-    else if(mode==="custom"){from=$("reportFrom")?.value||"0001-01-01";to=$("reportTo")?.value||today;}
-    return {from,to,mode};
+    let from="0001-01-01",to="9999-12-31";
+    if(mode==="year"){
+      const raw=String($("reportYear")?.value||new Date().getFullYear());
+      const year=Math.max(2000,Math.min(2100,Number(raw)||new Date().getFullYear()));
+      from=String(year)+"-01-01";to=String(year)+"-12-31";
+    }else if(mode==="month"){
+      const raw=$("reportMonth")?.value||currentMonth();
+      const m=/^\\d{4}-\\d{2}$/.test(raw)?raw:currentMonth();
+      from=m+"-01";
+      to=m+"-"+String(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()).padStart(2,"0");
+    }else if(mode==="day"){
+      from=to=$("reportDay")?.value||today;
+    }else if(mode==="custom"){
+      from=$("reportFrom")?.value||"0001-01-01";
+      to=$("reportTo")?.value||today;
+    }
+    return {from,to,mode,invalid:from>to};
   }
-  function inReportRange(x,r){const d=String(x.date||"");return d&&d>=r.from&&d<=r.to;}
+  function inReportRange(x,r){
+    const d=String(x.date||"").slice(0,10);
+    return !r.invalid&&d.length===10&&d>=r.from&&d<=r.to;
+  }
   function renderReportRange(){
     const r=reportRange();
-    for(const [id,show] of [["reportYearWrap",r.mode==="year"],["reportMonthWrap",r.mode==="month"],["reportDayWrap",r.mode==="day"],["reportFromWrap",r.mode==="custom"],["reportToWrap",r.mode==="custom"]])$(id).hidden=!show;
+    for(const [id,show] of [["reportYearWrap",r.mode==="year"],["reportMonthWrap",r.mode==="month"],["reportDayWrap",r.mode==="day"],["reportFromWrap",r.mode==="custom"],["reportToWrap",r.mode==="custom"]]){
+      const el=$(id);if(el)el.hidden=!show;
+    }
     const body=$("reportTable");if(!body)return;
+    if(r.invalid){
+      body.innerHTML='<tr><td colspan="13">Проверьте даты: начальная дата позже конечной.</td></tr>';
+      const stats=$("reportStats");if(stats)stats.innerHTML=cardStat("Некорректный период","—","Исправьте даты","!");
+      return;
+    }
+    const pick=a=>a.filter(x=>inReportRange(x,r));
+    const trips=pick(db.trips),fuel=pick(db.fuel),fines=pick(db.fines),fin=pick(db.finance),repairs=pick(db.repairs),leasing=pick(db.leasing),costs=pick(db.vehicleCosts);
+    const income=total(fin.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount);
+    const fuelCost=total(fuel,x=>x.amount),fine=total(fines.filter(x=>x.type==="fine"),x=>x.amount),commission=total(fines.filter(x=>x.type==="commission"),x=>x.amount);
+    const repair=total(repairs,x=>x.amount),lease=total(leasing,x=>x.amount),other=total(costs,x=>x.amount);
+    const depreciation=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(x.vehicle));
+    const overhead=income*OVERHEAD_RATE;
+    const expenses=total(fin.filter(x=>x.type==="expense"),x=>x.amount)+fuelCost+fine+commission+repair+lease+other+depreciation+overhead;
+    const stats=$("reportStats");
+    if(stats)stats.innerHTML=[
+      cardStat("Доходы",money(income),"За выбранный период","↗"),
+      cardStat("Расходы",money(expenses),"За выбранный период","₽"),
+      cardStat("Финансовый результат",money(income-expenses),"Доходы минус расходы","✓"),
+      cardStat("Топливо",money(fuelCost),qty(total(fuel,x=>x.quantity))+" л","⛽")
+    ].join("");
     body.innerHTML=VEHICLES.map(v=>{
-      const pick=a=>a.filter(x=>x.vehicle===v&&inReportRange(x,r));
-      const trips=pick(db.trips),fuel=pick(db.fuel),fines=pick(db.fines),fin=pick(db.finance),repairs=pick(db.repairs),leasing=pick(db.leasing),costs=pick(db.vehicleCosts);
-      const inc=total(fin.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount);
-      const fuelCost=total(fuel,x=>x.amount),fine=total(fines.filter(x=>x.type==="fine"),x=>x.amount),commission=total(fines.filter(x=>x.type==="commission"),x=>x.amount);
-      const repair=total(repairs,x=>x.amount),lease=total(leasing,x=>x.amount),other=total(costs,x=>x.amount),dep=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
-      const overhead=inc*OVERHEAD_RATE,expense=total(fin.filter(x=>x.type==="expense"),x=>x.amount)+fuelCost+fine+commission+repair+lease+other+dep+overhead;
-      return '<tr><td><b>'+esc(v)+'</b></td><td>'+qty(total(fuel,x=>x.quantity))+'</td><td>'+money(fuelCost)+'</td><td>'+money(fine)+'</td><td>'+money(commission)+'</td><td>'+money(repair)+'</td><td>'+money(other)+'</td><td>'+money(lease)+'</td><td>'+money(dep)+'</td><td>'+money(overhead)+'</td><td>'+money(inc)+'</td><td>'+money(expense)+'</td><td class="'+(inc-expense>=0?"positive":"negative")+'">'+money(inc-expense)+'</td></tr>';
+      const byVehicle=a=>a.filter(x=>x.vehicle===v);
+      const vt=byVehicle(trips),vf=byVehicle(fuel),vfi=byVehicle(fines),vfin=byVehicle(fin),vr=byVehicle(repairs),vl=byVehicle(leasing),vc=byVehicle(costs);
+      const inc=total(vfin.filter(x=>x.type==="income"),x=>x.amount)+total(vt,x=>x.amount);
+      const fc=total(vf,x=>x.amount),ff=total(vfi.filter(x=>x.type==="fine"),x=>x.amount),cm=total(vfi.filter(x=>x.type==="commission"),x=>x.amount);
+      const rc=total(vr,x=>x.amount),lc=total(vl,x=>x.amount),oc=total(vc,x=>x.amount),dep=total(vt,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
+      const oh=inc*OVERHEAD_RATE,ex=total(vfin.filter(x=>x.type==="expense"),x=>x.amount)+fc+ff+cm+rc+lc+oc+dep+oh;
+      return '<tr><td><b>'+esc(v)+'</b></td><td>'+qty(total(vf,x=>x.quantity))+'</td><td>'+money(fc)+'</td><td>'+money(ff)+'</td><td>'+money(cm)+'</td><td>'+money(rc)+'</td><td>'+money(oc)+'</td><td>'+money(lc)+'</td><td>'+money(dep)+'</td><td>'+money(oh)+'</td><td>'+money(inc)+'</td><td>'+money(ex)+'</td><td class="'+(inc-ex>=0?"positive":"negative")+'">'+money(inc-ex)+'</td></tr>';
     }).join("");
   }
   function renderDailyReport(){
@@ -841,9 +877,7 @@
   $("leasingDate").value=todayISO();
   $("vehicleCostDate").value=todayISO();
   $("depreciationMonth").value=currentMonth();
-  ["manualFineDate","financeDate","repairDate","dailyReportDate","driverPayDate","unexpectedDate"].forEach(id=>{const el=$(id);if(el)el.value=todayISO();});
-  $("dailyReportDate").addEventListener("change",renderDailyReport);
-  renderDailyReport();
+  ["manualFineDate","financeDate","repairDate","driverPayDate","unexpectedDate"].forEach(id=>{const el=$(id);if(el)el.value=todayISO();});
   const reportPeriodSelect=$("reportPeriodSelect");if(reportPeriodSelect){reportPeriodSelect.addEventListener("change",renderReportRange);$("reportYear").value=new Date().getFullYear();$("reportMonth").value=currentMonth();$("reportDay").value=todayISO();$("reportFrom").value=currentMonth()+"-01";$("reportTo").value=todayISO();["reportYear","reportMonth","reportDay","reportFrom","reportTo"].forEach(id=>$(id).addEventListener("change",renderReportRange));}
   const monthlyReportMonth=$("monthlyReportMonth");
   if(monthlyReportMonth){monthlyReportMonth.value=currentMonth();monthlyReportMonth.addEventListener("change",renderMonthlyReport);}
