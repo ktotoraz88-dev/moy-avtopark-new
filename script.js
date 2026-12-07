@@ -665,7 +665,7 @@
     // Canonical key mirrors cloud-side duplicate cleanup: same vehicle/date/type/amount
     // and description with case/whitespace normalized. Do not remove description tokens.
     const amount=Math.round((parseNum(x.amount)||0)*100)/100;
-    const description=String(x.description||"").toLowerCase().replace(/\\s+/g," ").trim();
+    const description=String(x.description||"").toLowerCase().replace(/\s+/g," ").trim();
     return JSON.stringify([String(x.vehicle||""),String(x.date||""),String(x.type||""),amount,description]);
   }
   function dedupeFineRecords(records){
