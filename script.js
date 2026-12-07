@@ -102,7 +102,7 @@
   function revenueTotal(){return total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+total(db.trips,x=>x.amount);}
   function overheadTotal(){return revenueTotal()*OVERHEAD_RATE;}
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
-  function options(id){$(id).innerHTML=VEHICLES.map(v=>`<option value="${v}">${v}</option>`).join("");}
+  function options(id){const el=$(id);if(!el||el.tagName!=="SELECT")return;const previous=el.value;el.innerHTML=VEHICLES.map(v=>`<option value="${v}">${v}</option>`).join("");if(VEHICLES.includes(previous))el.value=previous;}
   function dateRu(d){if(!d)return "—";const x=new Date(d+"T00:00:00");return isNaN(x) ? d : x.toLocaleDateString("ru-RU");}
   function cardStat(label,value,note,icon){return `<div class="stat-card"><span class="stat-icon">${icon}</span><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`;}
   function renderDashboard(){
@@ -374,9 +374,9 @@
   $("exportAll").onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="moy-avtopark-backup.json";a.click();URL.revokeObjectURL(a.href);};
   $("exportReport").onclick=()=>{const rows=[["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"],...VEHICLES.map(v=>{const income=sumFin(v,"income"),expenses=sumFin(v,"expense")+sumFuel(v)+sumFine(v)+sumRepair(v);return [v,total(vFuel(v),x=>x.quantity),sumFuel(v),sumFine(v,"fine"),sumFine(v,"commission"),sumRepair(v),income,expenses,income-expenses];})];downloadCSV("otchet-avtopark.csv",rows);};
   // Selectors and defaults
-  ["fuelVehicle","fineVehicle","manualFineVehicle","financeVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle"].forEach(options);
+  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle"].forEach(options);
   options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
-  $("fuelVehicle").value=selectedVehicle;$("fineVehicle").value=selectedVehicle;$("manualFineVehicle").value=selectedVehicle;
+  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle"].forEach(id=>{const el=$(id);if(el)el.value=selectedVehicle;});
   // Refresh all vehicle-dependent views whenever the selected plate changes.
   $("fuelVehicle").addEventListener("change",()=>{selectedVehicle=$("fuelVehicle").value;renderAll();});
   $("fineVehicle").addEventListener("change",()=>{selectedVehicle=$("fineVehicle").value;renderAll();});
