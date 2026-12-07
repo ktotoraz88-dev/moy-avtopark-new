@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101827">
   <title>Мой автопарк</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -35,7 +35,7 @@
       <header class="topbar">
         <button class="mobile-menu" id="menuToggle" aria-label="Открыть меню">☰</button>
         <div><div class="eyebrow">ПАНЕЛЬ УПРАВЛЕНИЯ</div><h1 id="pageTitle">Главная</h1></div>
-        <div class="top-actions"><span class="today" id="today"></span><button class="btn btn-ghost" id="exportAll">Экспорт данных</button></div>
+        <div class="top-actions"><span class="today" id="today"></span><button class="btn btn-ghost" id="desktopViewToggle" type="button">Версия ПК</button><button class="btn btn-ghost" id="exportAll">Экспорт данных</button></div>
       </header>
       <section class="page active" id="page-dashboard">
         <div class="welcome"><div><div class="eyebrow light">ОБЗОР АВТОПАРКА</div><h2>Рабочая панель</h2><p>Основные показатели по вашим семи самосвалам.</p></div><div class="welcome-icon">▥</div></div>
@@ -137,5 +137,7 @@
       <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по каждой машине.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="panel"><div class="panel-head"><div><h3>Ежедневный отчёт</h3><p>Сводка по операциям, внесённым за выбранный день</p></div><label>Дата<input type="date" id="dailyReportDate"></label></div><div class="stats-grid compact" id="dailyReportStats"></div><div id="dailyReportDetails" class="recent-list"></div><button class="btn btn-ghost" id="exportDailyReport">Скачать отчёт за день CSV</button></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Страховки и прочее, ₽</th><th>Лизинг, ₽</th><th>Амортизация (оценка), ₽</th><th>Накладные, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
       <footer>Мой автопарк · <span id="footerYear"></span></footer>
     </main>
-  </div><div class="toast" id="toast"></div><script src="script.js?v=52"></script><script src="gps.js?v=14"></script>
+  </div><script>
+  (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){meta.content=desktop?"width=1100, initial-scale=0.35":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
+  </script><div class="toast" id="toast"></div><script src="script.js?v=52"></script><script src="gps.js?v=14"></script>
 </body></html>
