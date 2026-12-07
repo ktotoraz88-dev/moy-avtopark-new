@@ -426,9 +426,9 @@
   function parseDateCell(v,allowSerial=true){
     if(v instanceof Date&&!isNaN(v.getTime()))return v.getUTCFullYear()+"-"+String(v.getUTCMonth()+1).padStart(2,"0")+"-"+String(v.getUTCDate()).padStart(2,"0");
     if(typeof v==="number"){if(!allowSerial||v<20000||v>80000||!window.XLSX)return "";const d=XLSX.SSF.parse_date_code(v);return d?String(d.y)+"-"+String(d.m).padStart(2,"0")+"-"+String(d.d).padStart(2,"0"):"";}
-    const s=String(v??"").trim();let m=s.match(/^(\d{4})[-.](\d{1,2})[-.](\d{1,2})(?:\D|$)/);
+    const s=String(v??"").trim();let m=s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(?:\D|$)/);
     if(m)return m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0");
-    m=s.match(/(?:^|\D)(\d{1,2})[./](\d{1,2})[./](\d{2,4})(?:\D|$)/);
+    m=s.match(/(?:^|\D)(\d{1,2})[./-](\d{1,2})[./-](\d{2,4})(?:\D|$)/);
     if(!m)return "";const y=m[3].length===2?"20"+m[3]:m[3],d=Number(m[1]),mo=Number(m[2]),yr=Number(y);
     return d>=1&&d<=31&&mo>=1&&mo<=12&&yr>=2000&&yr<=2100?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";
   }
