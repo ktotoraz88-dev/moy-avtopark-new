@@ -155,7 +155,7 @@ function dedupeVehicleSnapshots(records){
   function dateRu(d){if(!d)return "—";const x=new Date(d+"T00:00:00");return isNaN(x) ? d : x.toLocaleDateString("ru-RU");}
   function cardStat(label,value,note,icon){return `<div class="stat-card"><span class="stat-icon">${icon}</span><div class="stat-label">${label}</div><div class="stat-value">${value}</div><div class="stat-note">${note}</div></div>`;}
   function renderTransitcardStatus(){
-    const root=$("transitcardStatus");if(!root)return;
+    const root=$("transitcardStatus");if(!root)return;root.innerHTML='<div class="panel-head"><div><h3>TransitCard / ППР</h3><p>Автоматическая синхронизация отключена</p></div><span class="gps-updated">Отключено</span></div><p class="help">Новые данные ППР автоматически не загружаются. Ранее сохранённые записи не удалены.</p>';return;
     const meta=db.transitcard&&typeof db.transitcard==="object"?db.transitcard:null;
     if(!meta?.lastSyncAt){
       root.innerHTML='<div class="panel-head"><div><h3>TransitCard / ППР</h3><p>Автоматическая загрузка данных</p></div><span class="gps-updated">Нет подтверждённой синхронизации</span></div><p class="help">Пока нет сохранённого результата последней синхронизации. Данные вручную добавленного топлива сюда не засчитываются.</p>';
