@@ -662,11 +662,12 @@
     return {schema,records,issues};
   }
   function fineFingerprint(x){
-    // Canonical key mirrors cloud-side duplicate cleanup: same vehicle/date/type/amount
-    // and description with case/whitespace normalized. Do not remove description tokens.
+    // A report imported repeatedly under different selected vehicles duplicates
+    // the same operation. The transaction identity is date/type/amount/full
+    // normalized description; vehicle is assignment metadata, not identity.
     const amount=Math.round((parseNum(x.amount)||0)*100)/100;
     const description=String(x.description||"").toLowerCase().replace(/\s+/g," ").trim();
-    return JSON.stringify([String(x.vehicle||""),String(x.date||""),String(x.type||""),amount,description]);
+    return JSON.stringify([String(x.date||""),String(x.type||""),amount,description]);
   }
   function dedupeFineRecords(records){
     const out=[],seen=new Set();
