@@ -71,6 +71,8 @@
     if(!cloudReady||cloudBusy||!cloud)return;
     cloudBusy=true;
     try{
+      db.fines=dedupeFineRecords(db.fines);
+      localStorage.setItem(KEY,JSON.stringify(db));
       const {data,error}=await cloud.from("fleet_app_data").upsert({user_id:SHARED_FLEET_ID,data:db,updated_at:new Date().toISOString()},{onConflict:"user_id"});
       if(error)throw error;
       setCloudStatus("Синхронизировано · данные объединены");
@@ -87,6 +89,9 @@
       if(error)throw error;
       if(data?.data&&typeof data.data==="object"){
         db=mergeFleetData(db,data.data);
+        // Cloud fine ledger is authoritative on startup; don't resurrect stale
+        // duplicate rows from an older localStorage snapshot.
+        db.fines=dedupeFineRecords(data.data.fines);
         migrateVehicleNames(db);
         for(const k of DATA_ARRAYS)if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
@@ -657,16 +662,21 @@
     return {schema,records,issues};
   }
   function fineFingerprint(x){
+    // Canonical key mirrors cloud-side duplicate cleanup: same vehicle/date/type/amount
+    // and description with case/whitespace normalized. Do not remove description tokens.
     const amount=Math.round((parseNum(x.amount)||0)*100)/100;
-    // В старых версиях импорта «Цена, руб» могла попасть в описание,
-    // хотя та же сумма уже сохранена в amount. Разбиваем описание по
-    // разделителям независимо от пробелов и убираем только числовую часть,
-    // совпадающую с суммой операции. Так повторный импорт сможет найти старые копии.
-    const description=String(x.description||"").split(/[·|]/).map(part=>part.trim()).filter(part=>{
-      const value=parseNum(part),numeric=/^[\d\s\u00a0\u202f.,-]+(?:\s*(?:₽|р\.?|руб\.?))?$/i.test(part.trim());
-      return !(numeric&&Math.abs(value-amount)<0.005);
-    }).map(normalizeCell).filter(Boolean).join(" · ");
-    return JSON.stringify([x.vehicle,x.date,x.type,amount,description]);
+    const description=String(x.description||"").toLowerCase().replace(/\\s+/g," ").trim();
+    return JSON.stringify([String(x.vehicle||""),String(x.date||""),String(x.type||""),amount,description]);
+  }
+  function dedupeFineRecords(records){
+    const out=[],seen=new Set();
+    for(const x of Array.isArray(records)?records:[]){
+      if(!x||typeof x!=="object"){out.push(x);continue;}
+      const k=fineFingerprint(x);
+      if(seen.has(k))continue;
+      seen.add(k);out.push(x);
+    }
+    return out;
   }
   function fineImportPlan(existing,incoming){
     const existingByKey=new Map(),incomingCounts=new Map(),seen=new Map(),additions=[],removals=[];
