@@ -291,7 +291,21 @@
   
   $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
   $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин Государственные номера. Дополнительные карточки можно добавить в следующем обновлении.");
-  function parseNum(x){if(typeof x==="number")return x;let s=String(x??"").replace(/\s/g,"").replace(",",".").replace(/[^\d.-]/g,"");return Number(s)||0;}
+  function parseNum(x){
+    if(typeof x==="number")return Number.isFinite(x)?x:0;
+    let s=String(x??"").trim().replace(/[\\s\\u00a0\\u202f]/g,"").replace(/[₽руб.р]/gi,"").replace(/[^0-9,.-]/g,"");
+    if(!s||s==="-"||s==="."||s===",")return 0;
+    const comma=s.lastIndexOf(","),dot=s.lastIndexOf(".");
+    if(comma>=0&&dot>=0){if(comma>dot)s=s.replace(/\\./g,"").replace(",",".");else s=s.replace(/,/g,"");}
+    else if(comma>=0){const p=s.split(",");s=p.length>2?p.slice(0,-1).join("")+"."+p.at(-1):s.replace(",",".");}
+    else if(dot>=0){const p=s.split(".");if(p.length>2)s=p.slice(0,-1).join("")+"."+p.at(-1);else if(p.length===2&&p[1].length===3)s=p.join("");}
+    const n=Number(s);return Number.isFinite(n)?n:0;
+  }
+  function importVehicle(row,selectorId){
+    const norm=value=>String(value??"").toUpperCase().replace(/[\\s-]/g,"");
+    for(const cell of row){const text=norm(cell);const found=VEHICLES.find(v=>text===norm(v)||text.includes(norm(v)));if(found)return found;}
+    return $(selectorId)?.value||VEHICLES[0];
+  }
   function parseDateCell(v){if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==="number"&&v>20000&&window.XLSX){const d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`;}const s=String(v??"");let m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);if(m){let y=m[3].length===2?"20"+m[3]:m[3];return `${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;}return "";}
   async function readRows(file){if(!file)throw new Error("Сначала выберите Excel-файл.");const buf=await file.arrayBuffer();if(file.name.toLowerCase().endsWith(".csv")){const txt=new TextDecoder("utf-8").decode(buf);return txt.split(/\r?\n/).map(line=>line.split(/[;\t,]/));}if(!window.XLSX)throw new Error("Не загрузилась библиотека чтения Excel. Проверьте подключение к интернету и обновите страницу.");const wb=XLSX.read(buf,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});}
   function fuelRow(row){
@@ -312,7 +326,7 @@
     }
     if(q<=0||amount<=0)return null;
     const station=String(row[18]??row.slice(18).find(c=>String(c??"").trim())??"").trim();
-    return {id:crypto.randomUUID(),vehicle:$("fuelVehicle").value,type:"fuel",date,product:String(row[productIndex]).trim(),quantity:q,unitPrice:unit,amount:Math.round(amount*100)/100,station,description:station};
+    return {id:crypto.randomUUID(),vehicle:importVehicle(row,"fuelVehicle"),type:"fuel",date,product:String(row[productIndex]).trim(),quantity:q,unitPrice:unit,amount:Math.round(amount*100)/100,station,description:station};
   }
   function fineRow(row){
     const joined=row.map(c=>String(c??"")).join(" ").toLowerCase();
@@ -333,7 +347,7 @@
     const desc=row.map(c=>String(c??"").trim()).filter(Boolean).filter(s=>!parseDateCell(s)).join(" · ");
     // The operator imports one file per vehicle. The selected vehicle is authoritative:
     // plate text in descriptions/metadata must not silently reassign imported records.
-    const vehicle=$("fineVehicle").value;
+    const vehicle=importVehicle(row,"fineVehicle");
     return {id:crypto.randomUUID(),vehicle,type:isCommission?"commission":"fine",date,amount:Math.round(amount*100)/100,description:desc.slice(0,240)};
   }
     function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
