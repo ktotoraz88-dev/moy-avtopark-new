@@ -225,7 +225,7 @@
     const vehicleFuel=db.fuel, vehicleFines=db.fines.filter(x=>x.vehicle===selectedFineVehicle);
     const liters=total(vehicleFuel,x=>x.quantity),fuel=total(vehicleFuel,x=>x.amount);
     const fines=total(vehicleFines.filter(x=>x.type==="fine"),x=>x.amount),comm=total(vehicleFines.filter(x=>x.type==="commission"),x=>x.amount);
-    $("fuelStats").innerHTML=[cardStat("Топливо · весь автопарк,qty(liters)+" л","Суммарно по всем машинам","⛽"),cardStat("Сумма топлива",money(fuel),"Все машины · с учётом скидок","₽"),cardStat("Количество операций",vehicleFuel.length,"Все машины","▤")].join("");
+    $("fuelStats").innerHTML=[cardStat("Топливо · весь автопарк",qty(liters)+" л","Суммарно по всем машинам","⛽"),cardStat("Сумма топлива",money(fuel),"Все машины · с учётом скидок","₽"),cardStat("Количество операций",vehicleFuel.length,"Все машины","▤")].join("");
     $("fineStats").innerHTML=[cardStat("Штрафы · "+selectedFineVehicle,money(fines),"Выбранная машина · без комиссий","!"),cardStat("Комиссии",money(comm),"Выбранная машина","₽"),cardStat("Всего записей",vehicleFines.length,"Штрафы + комиссии выбранной машины","▤")].join("");
     const income=revenueTotal();
     const expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+overheadTotal()+total(db.leasing,x=>x.amount)+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
