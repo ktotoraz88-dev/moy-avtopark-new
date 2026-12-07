@@ -66,7 +66,7 @@
       <section class="page" id="page-fuel">
         <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для выбранной машины.</p></div></div>
         <div class="panel import-panel"><div class="form-grid"><label>Машина<select id="fuelVehicle"></select></label><label>Файл отчёта ППР<input type="file" id="fuelFile" accept=".xlsx,.xls,.csv"></label></div><div class="help">Распознаются строки ДТ / ДТ2, дата, литры, сумма и АЗС.</div><button class="btn btn-primary" id="importFuel">Проверить файл</button><div id="fuelImportMessage" class="message"></div><div id="fuelImportPreview" class="import-preview"></div><button class="btn btn-primary" id="commitFuelImport" disabled>Подтвердить добавление топлива</button></div>
-        <div class="stats-grid compact" id="fuelStats"></div><div class="panel"><div class="panel-head"><div><h3>Операции по топливу</h3></div><button class="btn btn-ghost" data-export="fuel">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Топливо</th><th>Литры</th><th>Сумма</th><th>АЗС</th><th>Действие</th></tr></thead><tbody id="fuelTable"></tbody></table></div></div>
+        <div class="stats-grid compact" id="fuelStats"></div><div class="panel"><div class="panel-head"><div><h3>Операции по топливу — все машины</h3></div><button class="btn btn-ghost" data-export="fuel">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Топливо</th><th>Литры</th><th>Сумма</th><th>АЗС</th><th>Действие</th></tr></thead><tbody id="fuelTable"></tbody></table></div></div>
       </section>
       <section class="page" id="page-fines">
         <div class="section-toolbar"><div><h2>Штрафы и комиссии</h2><p>Штрафы и комиссии учитываются отдельно.</p></div></div>
@@ -139,5 +139,5 @@
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){meta.content=desktop?"width=1100, initial-scale=0.35":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=52"></script><script src="gps.js?v=14"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=53"></script><script src="gps.js?v=14"></script>
 </body></html>
