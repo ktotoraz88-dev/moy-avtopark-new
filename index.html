@@ -39,7 +39,7 @@
       </header>
       <section class="page active" id="page-dashboard">
         <div class="welcome"><div><div class="eyebrow light">ОБЗОР АВТОПАРКА</div><h2>Рабочая панель</h2><p>Основные показатели по вашим семи самосвалам.</p></div><div class="welcome-icon">▥</div></div>
-        <div class="stats-grid" id="dashboardStats"></div><div class="panel fleet-alerts-panel"><div class="panel-head"><div><h3>Уведомления автопарка</h3><p>GPS и сроки обслуживания</p></div><span class="gps-updated" id="fleetAlertCount">Проверка</span></div><div id="fleetAlerts" class="recent-list"><div class="empty-state">Проверяем данные…</div></div></div>
+        <div class="stats-grid" id="dashboardStats"></div><div class="panel" id="transitcardStatus" aria-live="polite"><div class="empty-state">Проверяем синхронизацию TransitCard…</div></div><div class="panel fleet-alerts-panel"><div class="panel-head"><div><h3>Уведомления автопарка</h3><p>GPS и сроки обслуживания</p></div><span class="gps-updated" id="fleetAlertCount">Проверка</span></div><div id="fleetAlerts" class="recent-list"><div class="empty-state">Проверяем данные…</div></div></div>
         <div class="content-grid">
           <div class="panel"><div class="panel-head"><div><h3>Состояние машин</h3><p>Государственные номера</p></div><button class="text-btn" data-goto="fleet">Весь автопарк →</button></div><div id="dashboardFleet" class="mini-fleet"></div></div>
           <div class="panel"><div class="panel-head"><div><h3>Последние операции</h3><p>Недавно добавленные записи</p></div></div><div id="recentOperations" class="recent-list"></div></div>
