@@ -580,15 +580,15 @@
       if(typeof c==="number"&&Number.isInteger(c)&&c>=20000&&c<=80000){const date=parseDateCell(c,true);if(date)return {date,index:i};}
       if(typeof c==="string"){
         const raw=c.trim();
-        const isDate=/^\\s*(?:\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{4}[-.]\\d{1,2}[-.]\\d{1,2})(?:\\D|$)/.test(raw);
+        const isDate=/^\s*(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})(?:\D|$)/.test(raw);
         if(isDate){const date=parseDateCell(raw,false);if(date)return {date,index:i};}
-        if(/^\\d{5}$/.test(raw)){const date=parseDateCell(Number(raw),true);if(date)return {date,index:i};}
+        if(/^\d{5}$/.test(raw)){const date=parseDateCell(Number(raw),true);if(date)return {date,index:i};}
       }
     }
     return {date:"",index:s.dateIndex};
   }
   function isLegacyFineTotalRow(x){
-    return x&&x.type==="fine"&&Number(x.amount)>0&&/^20[5-9]\\d-/.test(String(x.date||""))&&/^штрафы\\s*[·|]\\s*\\d+$/i.test(normalizeCell(x.description));
+    return x&&x.type==="fine"&&Number(x.amount)>0&&/^20[5-9]\d-/.test(String(x.date||""))&&/^штрафы\s*[·|]\s*\d+$/i.test(normalizeCell(x.description));
   }
   function fineImportRecord(row,dateInfo,type,amount,amountIndices){
     const description=row.filter((x,i)=>String(x??"").trim()&&i!==dateInfo.index&&!amountIndices.includes(i)).map(x=>String(x).trim()).join(" · ");
