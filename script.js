@@ -566,7 +566,7 @@
   }
   function fineImportRecord(row,dateInfo,type,amount,amountIndices){
     const description=row.filter((x,i)=>String(x??"").trim()&&i!==dateInfo.index&&!amountIndices.includes(i)).map(x=>String(x).trim()).join(" · ");
-    return {id:crypto.randomUUID(),vehicle:importVehicle(row,"fineVehicle"),type,date:dateInfo.date,amount:Math.round(amount*100)/100,description:description.slice(0,240)};
+    return {id:crypto.randomUUID(),vehicle:$("fineVehicle")?.value||importVehicle(row,"fineVehicle"),type,date:dateInfo.date,amount:Math.round(amount*100)/100,description:description.slice(0,240)};
   }
   function analyseFineRows(rows){
     const schema=findFineSchema(rows),records=[],issues=[];
