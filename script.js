@@ -570,18 +570,25 @@
   }
   function fineDateInfo(row,s){
     if(s.dateIndex>=0){const date=parseDateCell(row[s.dateIndex],true);if(date)return {date,index:s.dateIndex};}
+    // Never infer a missing date from amount columns: a report's grand total
+    // (e.g. 62 437.50) is a valid Excel serial number and was misread as 2070.
+    const amountColumns=new Set([...(s.fineAmountIndices||[]),...(s.commissionAmountIndices||[]),...(s.genericAmountIndices||[])]);
     for(let i=0;i<row.length;i++){
+      if(amountColumns.has(i))continue;
       const c=row[i];
       if(c instanceof Date){const date=parseDateCell(c,false);if(date)return {date,index:i};}
-      if(typeof c==="number"&&c>=20000&&c<=80000){const date=parseDateCell(c,true);if(date)return {date,index:i};}
+      if(typeof c==="number"&&Number.isInteger(c)&&c>=20000&&c<=80000){const date=parseDateCell(c,true);if(date)return {date,index:i};}
       if(typeof c==="string"){
         const raw=c.trim();
-        const isDate=/^\s*(?:\d{1,2}[./-]\d{1,2}[./-]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})(?:\D|$)/.test(raw);
+        const isDate=/^\\s*(?:\\d{1,2}[./-]\\d{1,2}[./-]\\d{2,4}|\\d{4}[-.]\\d{1,2}[-.]\\d{1,2})(?:\\D|$)/.test(raw);
         if(isDate){const date=parseDateCell(raw,false);if(date)return {date,index:i};}
-        if(/^\d{5}(?:[.,]\d+)?$/.test(raw)){const date=parseDateCell(Number(raw.replace(",",".")),true);if(date)return {date,index:i};}
+        if(/^\\d{5}$/.test(raw)){const date=parseDateCell(Number(raw),true);if(date)return {date,index:i};}
       }
     }
     return {date:"",index:s.dateIndex};
+  }
+  function isLegacyFineTotalRow(x){
+    return x&&x.type==="fine"&&Number(x.amount)>0&&/^20[5-9]\\d-/.test(String(x.date||""))&&/^штрафы\\s*[·|]\\s*\\d+$/i.test(normalizeCell(x.description));
   }
   function fineImportRecord(row,dateInfo,type,amount,amountIndices){
     const description=row.filter((x,i)=>String(x??"").trim()&&i!==dateInfo.index&&!amountIndices.includes(i)).map(x=>String(x).trim()).join(" · ");
@@ -667,6 +674,9 @@
     for(const entry of incoming){const k=fineFingerprint(entry.record);incomingCounts.set(k,(incomingCounts.get(k)||0)+1);}
     for(const entry of incoming){const k=fineFingerprint(entry.record),n=(seen.get(k)||0)+1;seen.set(k,n);if(n>(existingByKey.get(k)||[]).length)additions.push(entry);}
     for(const [k,list] of existingByKey){const expected=incomingCounts.get(k);if(expected!=null&&list.length>expected)removals.push(...list.slice(expected));}
+    // Earlier importer versions could store a report grand-total row as a
+    // transaction with a far-future date. Show it in the removal preview.
+    for(const x of existing)if(isLegacyFineTotalRow(x)&&!removals.includes(x))removals.push(x);
     return {additions,removals};
   }
   function renderImportPreview(kind,analysis){
