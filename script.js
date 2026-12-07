@@ -608,8 +608,10 @@
     }
     return {schema,records,issues};
   }
+  function fineFingerprint(x){return JSON.stringify([x.vehicle,x.date,x.type,Number(x.amount),x.description||""]);}
+  function fineImportNewRecords(existing,incoming){const counts=new Map();for(const x of existing){const k=fineFingerprint(x);counts.set(k,(counts.get(k)||0)+1);}const seen=new Map(),added=[];for(const x of incoming){const k=fineFingerprint(x.record),n=(seen.get(k)||0)+1;seen.set(k,n);if(n>(counts.get(k)||0))added.push(x);}return added;}
   function renderImportPreview(kind,analysis){
-    const isFuel=kind==="fuel",old=isFuel?db.fuel:db.fines,items=[],seen=[];for(const entry of analysis.records){if(duplicate(old,entry.record)||duplicate(seen,entry.record))continue;items.push(entry);seen.push(entry.record);}
+    const isFuel=kind==="fuel",old=isFuel?db.fuel:db.fines,items=[],seen=[];if(isFuel){for(const entry of analysis.records){if(duplicate(old,entry.record)||duplicate(seen,entry.record))continue;items.push(entry);seen.push(entry.record);}}else{items.push(...fineImportNewRecords(old,analysis.records));}
     const records=items.map(x=>x.record),root=$(isFuel?"fuelImportPreview":"fineImportPreview"),button=$(isFuel?"commitFuelImport":"commitFineImport"),message=$(isFuel?"fuelImportMessage":"fineImportMessage");
     const litres=isFuel?total(records,x=>x.quantity):0,amount=total(records,x=>x.amount),fines=records.filter(x=>x.type==="fine"),commissions=records.filter(x=>x.type==="commission");
     let out='<div class="import-preview-summary"><b>Предпросмотр. В базу пока ничего не записано.</b><p>Распознано: '+analysis.records.length+'; новых: '+records.length+'; повторов: '+(analysis.records.length-records.length)+'. Формат: '+esc(analysis.schema.mode)+'.</p>';
@@ -639,7 +641,7 @@
     catch(error){msg.className="message error";msg.textContent=error.message;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;}
   };
   $("commitFineImport").onclick=()=>{
-    if(!pendingFineImport)return;const added=[];for(const record of pendingFineImport.records)if(!duplicate(db.fines,record)){db.fines.push(record);added.push(record);}
+    if(!pendingFineImport)return;const added=pendingFineImport.records.slice();for(const record of added)db.fines.push(record);
     if(!added.length){toast("Новых записей нет.");return;}save();pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";
     const f=added.filter(x=>x.type==="fine"),c=added.filter(x=>x.type==="commission");
     $("fineImportMessage").textContent="Штрафы: "+f.length+" на "+money(total(f,x=>x.amount))+". Комиссии: "+c.length+" на "+money(total(c,x=>x.amount))+".";
