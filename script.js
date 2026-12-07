@@ -562,10 +562,8 @@
         let found=0;
         const commissionRowType=classifyFineRow(row);
         const commissionAlreadyInDedicatedColumn=schema.commissionAmountIndices.some(index=>parseNum(row[index])>0);
-        const commissionAlreadyInGenericColumn=schema.genericAmountIndices.some(index=>parseNum(row[index])>0);
-        // If a row explicitly identifies a bank commission, its amount may be
-        // under a generic/fine-labelled amount header in vendor exports.
-        // Prefer commission classification for that row only; don't alter fine rows.
+        // Explicit row wording is stronger than a mislabeled amount-column header.
+        // Route only rows containing commission wording to commission; normal fine rows untouched.
         const commissionFallback=commissionRowType==="commission"&&!commissionAlreadyInDedicatedColumn;
         for(const [baseType,indices,label] of [["fine",schema.fineAmountIndices,"штрафа"],["commission",schema.commissionAmountIndices,"комиссии"]]){
           const type=baseType==="fine"&&commissionFallback?"commission":baseType;
