@@ -516,8 +516,10 @@
       const fine=[],commission=[],generic=[];
       for(let i=0;i<h.length;i++){
         const x=h[i],xs=single[i];
-        if(/номер|постановлен|протокол|идентификатор|госномер|регистрац|дата|время|статус|описан|тип наруш|скидк|оплачен|уплачен|остаток|возврат|плательщик|орган/.test(x))continue;
         const amountLike=/сумм|размер|начислен|к оплат|amount|руб|итого/.test(x)||/^(штрафы?|комиссия|комиссии)$/.test(xs);
+        // Не отбрасываем «сумма постановления/штрафа» как идентификатор:
+        // слово «постановление» само по себе исключается только без признака суммы.
+        if(/номер|протокол|идентификатор|госномер|регистрац|дата|время|статус|описан|тип наруш|скидк|оплачен|уплачен|остаток|возврат|плательщик|орган/.test(x)&&!amountLike)continue;
         if(!amountLike)continue;
         if(/комисс/.test(x)){commission.push(i);continue;}
         if(/штраф|постановлен|взыскан/.test(x)){fine.push(i);continue;}
@@ -562,6 +564,16 @@
           const values=indices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
           if(values.length>1){issues.push({rowNumber:i+1,reason:"Заполнено несколько столбцов суммы "+label+" — строка пропущена"});continue;}
           if(values.length===1){records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,values[0].amount,indices)});found++;}
+        }
+        // В отчётах нередко рядом с типизированным столбцом присутствует
+        // ещё одна общая сумма. Не игнорируем её: относим по тексту строки,
+        // только если тип однозначен и найден ровно один положительный общий столбец.
+        const rowType=classifyFineRow(row);
+        if(rowType&&schema.genericAmountIndices.length){
+          const genericValues=schema.genericAmountIndices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
+          if(genericValues.length===1){
+            records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,rowType,genericValues[0].amount,[...schema.fineAmountIndices,...schema.commissionAmountIndices,...schema.genericAmountIndices])});found++;
+          }else if(genericValues.length>1)issues.push({rowNumber:i+1,reason:"Несколько общих суммовых столбцов — неоднозначно"});
         }
         if(!found&&row.some(x=>String(x??"").trim()))issues.push({rowNumber:i+1,reason:"В столбцах суммы штрафа и комиссии нет положительной суммы"});
         return;
