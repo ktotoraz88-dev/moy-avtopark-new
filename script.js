@@ -570,8 +570,8 @@
   }
   function fineDateInfo(row,s){
     if(s.dateIndex>=0){const date=parseDateCell(row[s.dateIndex],true);if(date)return {date,index:s.dateIndex};}
-    // Never infer a missing date from amount columns: a report's grand total
-    // (e.g. 62 437.50) is a valid Excel serial number and was misread as 2070.
+    // Never infer a missing date from amount columns: numeric totals may be
+    // interpreted as Excel serial dates and misclassified as transactions.
     const amountColumns=new Set([...(s.fineAmountIndices||[]),...(s.commissionAmountIndices||[]),...(s.genericAmountIndices||[])]);
     for(let i=0;i<row.length;i++){
       if(amountColumns.has(i))continue;
