@@ -419,148 +419,138 @@
     const n=Number(s);
     return Number.isFinite(n)?n:0;
   }
-  function importVehicle(row,selectorId){
-    const norm=value=>String(value??"").toUpperCase().replace(/[\\s-]/g,"");
-    for(const cell of row){const text=norm(cell);const found=VEHICLES.find(v=>text===norm(v)||text.includes(norm(v)));if(found)return found;}
-    return $(selectorId)?.value||VEHICLES[0];
+  let pendingFuelImport=null,pendingFineImport=null;
+  function normalizeCell(v){return String(v??"").toLowerCase().replace(/ё/g,"е").replace(/\u00a0/g," ").replace(/\s+/g," ").trim();}
+  function normalizeHeader(v){return normalizeCell(v).replace(/[№#]/g," ").replace(/[^a-zа-я0-9]+/g," ").replace(/\s+/g," ").trim();}
+  function importVehicle(row,selectorId){const norm=v=>String(v??"").toUpperCase().replace(/[\s-]/g,"");for(const cell of row){const t=norm(cell),found=VEHICLES.find(v=>t===norm(v)||t.includes(norm(v)));if(found)return found;}return $(selectorId)?.value||VEHICLES[0];}
+  function parseDateCell(v,allowSerial=true){
+    if(v instanceof Date&&!isNaN(v.getTime()))return v.getUTCFullYear()+"-"+String(v.getUTCMonth()+1).padStart(2,"0")+"-"+String(v.getUTCDate()).padStart(2,"0");
+    if(typeof v==="number"){if(!allowSerial||v<20000||v>80000||!window.XLSX)return "";const d=XLSX.SSF.parse_date_code(v);return d?String(d.y)+"-"+String(d.m).padStart(2,"0")+"-"+String(d.d).padStart(2,"0"):"";}
+    const s=String(v??"").trim();let m=s.match(/^(\d{4})[-.](\d{1,2})[-.](\d{1,2})(?:\D|$)/);
+    if(m)return m[1]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[3]).padStart(2,"0");
+    m=s.match(/(?:^|\D)(\d{1,2})[./](\d{1,2})[./](\d{2,4})(?:\D|$)/);
+    if(!m)return "";const y=m[3].length===2?"20"+m[3]:m[3],d=Number(m[1]),mo=Number(m[2]),yr=Number(y);
+    return d>=1&&d<=31&&mo>=1&&mo<=12&&yr>=2000&&yr<=2100?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";
   }
-  function parseDateCell(v){if(v instanceof Date&&!isNaN(v))return v.toISOString().slice(0,10);if(typeof v==="number"&&v>20000&&window.XLSX){const d=XLSX.SSF.parse_date_code(v);if(d)return `${d.y}-${String(d.m).padStart(2,"0")}-${String(d.d).padStart(2,"0")}`;}const s=String(v??"");let m=s.match(/(\d{1,2})[./](\d{1,2})[./](\d{2,4})/);if(m){let y=m[3].length===2?"20"+m[3]:m[3];return `${y}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`;}return "";}
   function parseDelimitedLine(line,delimiter){const out=[];let cell="",quoted=false;for(let i=0;i<line.length;i++){const ch=line[i];if(ch==='"'){if(quoted&&line[i+1]==='"'){cell+='"';i++;}else quoted=!quoted;}else if(ch===delimiter&&!quoted){out.push(cell);cell="";}else cell+=ch;}out.push(cell);return out;}
-  async function readRows(file){if(!file)throw new Error("Сначала выберите Excel-файл.");const buf=await file.arrayBuffer();if(file.name.toLowerCase().endsWith(".csv")){let txt=new TextDecoder("utf-8").decode(buf);if(txt.charCodeAt(0)===0xFEFF)txt=txt.slice(1);const lines=txt.split(/\r?\n/).filter(line=>line.trim());if(!lines.length)return [];const sample=lines.slice(0,5);const delimiters=[";","\t",","];const score=d=>sample.reduce((n,line)=>n+parseDelimitedLine(line,d).length-1,0);const delimiter=delimiters.sort((a,b)=>score(b)-score(a))[0];return lines.map(line=>parseDelimitedLine(line,delimiter));}if(!window.XLSX)throw new Error("Не загрузилась библиотека чтения Excel. Проверьте подключение к интернету и обновите страницу.");const wb=XLSX.read(buf,{type:"array",cellDates:true});const ws=wb.Sheets[wb.SheetNames[0]];return XLSX.utils.sheet_to_json(ws,{header:1,defval:"",raw:true});}
-    function fuelRow(row){
-    // Формат отчёта ППР: A — дата, C — топливо, E — литры,
-    // F — цена, G — цена со скидкой, I — сумма без скидки,
-    // M — скидка (обычно отрицательная), O — сумма со скидкой, S — АЗС.
-    const productIndex=row.findIndex(c=>["ДТ","ДТ2","ДИЗЕЛЬНОЕ ТОПЛИВО"].includes(String(c??"").trim().toUpperCase()));
-    if(productIndex<0)return null;
-    const date=parseDateCell(row[0])||row.map(cell=>{if(cell instanceof Date)return parseDateCell(cell);if(typeof cell==="string"&&/^\s*(?:\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})/.test(cell))return parseDateCell(cell);return "";}).find(Boolean)||"";
-    if(!date)return null;
-    const q=parseNum(row[4]);
-    const unit=parseNum(row[6])||parseNum(row[5]);
-    let amount=parseNum(row[14]);
-    if(amount<=0){
-      const gross=parseNum(row[8]);
-      const discount=parseNum(row[12]);
-      amount=gross>0?gross+discount:0;
+  async function readRows(file){
+    if(!file)throw new Error("Сначала выберите Excel- или CSV-файл.");
+    const buffer=await file.arrayBuffer(),name=String(file.name||"").toLowerCase();
+    if(name.endsWith(".csv")||name.endsWith(".txt")){
+      let text;try{text=new TextDecoder("utf-8",{fatal:true}).decode(buffer);}catch{text=new TextDecoder("windows-1251").decode(buffer);}
+      if(text.charCodeAt(0)===0xFEFF)text=text.slice(1);
+      const lines=text.split(/\r?\n/).filter(x=>x.trim());if(!lines.length)return [];
+      const delimiters=[";","\t",","],sample=lines.slice(0,20);
+      const scores=delimiters.map(d=>{const lens=sample.map(x=>parseDelimitedLine(x,d).length),max=Math.max(...lens);return {d,score:lens.filter(n=>n>1).length*100+lens.filter(n=>n===max).length*10+max};}).sort((a,b)=>b.score-a.score);
+      return lines.map(line=>parseDelimitedLine(line,scores[0].d));
     }
-    if(q<=0||amount<=0)return null;
-    const station=String(row[18]??row.slice(18).find(c=>String(c??"").trim())??"").trim();
-    return {id:crypto.randomUUID(),vehicle:importVehicle(row,"fuelVehicle"),type:"fuel",date,product:String(row[productIndex]).trim(),quantity:q,unitPrice:unit,amount:Math.round(amount*100)/100,station,description:station};
+    if(!window.XLSX)throw new Error("Не загрузилась библиотека Excel. Обновите страницу и проверьте интернет.");
+    const wb=XLSX.read(buffer,{type:"array",cellDates:true}),sheet=wb.Sheets[wb.SheetNames[0]];
+    if(!sheet)throw new Error("В файле нет листа с данными.");
+    return XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:true});
   }
-  function fineHeaderText(value){
-    return String(value??"").toLowerCase().replace(/ё/g,"е").replace(/[№#]/g," ").replace(/\s+/g," ").trim();
-  }
-  function findFineHeader(rows){
-    let best={index:-1,headers:[],score:0};
-    for(let i=0;i<Math.min(rows.length,30);i++){
-      const headers=rows[i].map(fineHeaderText);
-      const hasDate=headers.some(h=>/дат/.test(h));
-      const hasMoney=headers.some(h=>/(сумм|штраф|комисс|начислен|к оплате|amount|руб)/.test(h));
-      const score=(hasDate?2:0)+(hasMoney?2:0)+headers.filter(h=>/штраф|комисс|сумм/.test(h)).length;
-      if(hasDate&&hasMoney&&score>best.score)best={index:i,headers,score};
-    }
-    return best;
-  }
-  function parseFineDate(value,allowExcelSerial=false){
-    if(value instanceof Date&&!isNaN(value))return value.toISOString().slice(0,10);
-    if(typeof value==="number")return allowExcelSerial?parseDateCell(value):"";
-    const text=String(value??"").trim();
-    const iso=text.match(/^(\d{4})[-.](\d{1,2})[-.](\d{1,2})(?:\D|$)/);
-    if(iso)return iso[1]+"-"+String(iso[2]).padStart(2,"0")+"-"+String(iso[3]).padStart(2,"0");
-    return parseDateCell(text);
-  }
-  function fineRow(row,headers=[]){
-    const joined=row.map(c=>String(c??"")).join(" ").toLowerCase();
-    if(!joined.trim()||/(итого|всего за период|общая сумма|итоговая сумма|сумма за период)/i.test(joined))return null;
-    const isCommission=/комисс|комиссия/.test(joined),isFine=/штраф/.test(joined);
-    if(!isCommission&&!isFine)return null;
-
-    const headerTexts=headers.map(fineHeaderText);
-    let dateIndex=headerTexts.findIndex(h=>/дат/.test(h));
-    let date=dateIndex>=0?parseFineDate(row[dateIndex],true):"";
-    if(!date){
-      dateIndex=-1;
-      for(let i=0;i<row.length;i++){
-        const cell=row[i];
-        if(cell instanceof Date || (typeof cell==="string"&&/\d{1,2}[./]\d{1,2}[./]\d{2,4}/.test(cell)) || (typeof cell==="string"&&/^\d{4}[-.]\d{1,2}[-.]\d{1,2}/.test(cell))){
-          date=parseFineDate(cell,false);dateIndex=i;if(date)break;
-        }
-      }
-    }
-    if(!date&&typeof row[0]==="number"){date=parseFineDate(row[0],true);if(date)dateIndex=0;}
-    if(!date)return null;
-
-    const moneyValue=value=>{
-      if(value==null||value instanceof Date)return 0;
-      const raw=String(value).trim();
-      if(!raw||/^\[.*\]$/.test(raw)||/^\d+\s*\/\s*\d+$/.test(raw)||/^\d{1,2}[./]\d{1,2}[./]\d{2,4}$/.test(raw))return 0;
-      if(VEHICLES.some(v=>raw.toUpperCase().replace(/[\s-]/g,"")===v.toUpperCase()))return 0;
-      const cleaned=raw.replace(/[\s\u00a0\u202f]/g,"").replace(/[₽]/g,"").replace(/руб(?:лей|ля)?/ig,"");
-      if(typeof value!=="number"&&!/^[+-]?\d+(?:[.,]\d+)?$/.test(cleaned))return 0;
-      if(typeof value!=="number"&&/^\d{7,}$/.test(cleaned))return 0;
-      const number=parseNum(value);
-      return number>0?number:0;
-    };
-
-    let amount=0;
-    if(headers.length){
-      const preferred=[];
-      for(let i=0;i<headerTexts.length;i++){
-        const h=headerTexts[i];
-        if(dateIndex===i||/(номер|протокол|постановлен|идентификатор|госномер|тип|описан|статус|дата|время|оплачен|уплачен|остаток|скидк|возврат)/.test(h))continue;
-        if(isCommission&&/комисс/.test(h))preferred.push(i);
-        else if(!isCommission&&/(сумм.{0,20}штраф|штраф.{0,20}(сумм|размер|начислен)|размер.{0,20}штраф)/.test(h))preferred.unshift(i);
-      }
-      if(!preferred.length){
-        for(let i=0;i<headerTexts.length;i++){
-          const h=headerTexts[i];
-          if(dateIndex===i||/(номер|протокол|постановлен|идентификатор|госномер|тип|описан|статус|дата|время|оплачен|уплачен|остаток|скидк|возврат|комисс)/.test(h))continue;
-          if(/сумм|начислен|к оплате|размер|amount|руб|итого/.test(h))preferred.push(i);
-        }
-      }
-      for(const index of preferred){amount=moneyValue(row[index]);if(amount>0)break;}
-    }
-    if(amount<=0){
+  function headerIndex(h,patterns){for(let i=0;i<h.length;i++)if(patterns.some(p=>p.test(h[i])))return i;return -1;}
+  function isFuelProduct(v){const s=normalizeCell(v);return s.startsWith("дт")||/дизел|diesel|gasoil|газойл/.test(s);}
+  function findFuelSchema(rows){
+    for(let r=0;r<Math.min(rows.length,40);r++){
+      const h=rows[r].map(normalizeHeader),date=headerIndex(h,[/^дата(?:\s|$)/,/date/]),product=headerIndex(h,[/топлив/,/номенклатур/,/продукт/,/товар/]),qty=headerIndex(h,[/колич/,/литр/,/объем/,/обьем/,/quantity/,/volume/]);
+      const price=headerIndex(h,[/цена.*литр/,/цена за/,/^цена(?:\s|$)/,/price/]),station=headerIndex(h,[/азс/,/станци/,/заправ/,/station/]);
       const candidates=[];
-      for(let i=0;i<row.length;i++){
-        if(i===dateIndex)continue;
-        const n=moneyValue(row[i]);
-        if(n>0)candidates.push(n);
-      }
-      if(candidates.length)amount=Math.max(...candidates);
+      for(let i=0;i<h.length;i++){const x=h[i];if(/без скидк|скидка руб|размер скидк|цена за|цена.*литр/.test(x))continue;if(/сумм|стоимост|к оплат|итого|amount/.test(x)){const score=/сумм.*со скидк|сумма с учетом скидк|к оплат|итого|фактическ/.test(x)?6:/сумм/.test(x)?4:2;candidates.push({index:i,score});}}
+      candidates.sort((a,b)=>b.score-a.score);
+      const amount=candidates.length?candidates[0].index:-1,gross=headerIndex(h,[/сумм.*без скидк/,/сумма брутто/,/сумма до скидк/]),discount=headerIndex(h,[/сумм.*скидк/,/размер скидк/,/скидка руб/]);
+      if(date>=0&&product>=0&&qty>=0&&(amount>=0||(gross>=0&&discount>=0)))return {mode:"По заголовкам",headerIndex:r,dateIndex:date,productIndex:product,quantityIndex:qty,amountIndex:amount,grossIndex:gross,discountIndex:discount,priceIndex:price,stationIndex:station};
     }
-    if(amount<=0)return null;
-    const desc=row.map((c,i)=>({c,i})).filter(x=>String(x.c??"").trim()&&x.i!==dateIndex).map(x=>String(x.c).trim()).join(" · ");
-    // The selected vehicle is the default for this import; a plate explicitly found in the row is retained.
-    const vehicle=importVehicle(row,"fineVehicle");
-    return {id:crypto.randomUUID(),vehicle,type:isCommission?"commission":"fine",date,amount:Math.round(amount*100)/100,description:desc.slice(0,240)};
+    const ppr=rows.slice(0,100).some(row=>isFuelProduct(row[2])&&parseDateCell(row[0])&&parseNum(row[4])>0);
+    return ppr?{mode:"Стандартный ППР (A/C/E/G/O; резерв I+M)",headerIndex:-1,dateIndex:0,productIndex:2,quantityIndex:4,priceIndex:6,grossIndex:8,discountIndex:12,amountIndex:14,stationIndex:18}:null;
+  }
+  function fuelRecord(row,s){
+    if(!row||!row.some(x=>String(x??"").trim()))return {reason:"Пустая строка"};
+    if(!isFuelProduct(row[s.productIndex]))return {reason:"Не строка дизельного топлива"};
+    const date=parseDateCell(row[s.dateIndex]);if(!date)return {reason:"Не распознана дата"};
+    const quantity=parseNum(row[s.quantityIndex]);if(!(quantity>0))return {reason:"Не распознано количество литров"};
+    let amount=s.amountIndex>=0?parseNum(row[s.amountIndex]):0;
+    if(!(amount>0)&&s.grossIndex>=0&&s.discountIndex>=0){const gross=parseNum(row[s.grossIndex]),discount=parseNum(row[s.discountIndex]);if(gross>0)amount=gross-Math.abs(discount);}
+    if(!(amount>0))return {reason:"Не распознана сумма заправки"};
+    const unitPrice=s.priceIndex>=0?parseNum(row[s.priceIndex]):amount/quantity,station=s.stationIndex>=0?String(row[s.stationIndex]??"").trim():"";
+    return {record:{id:crypto.randomUUID(),vehicle:importVehicle(row,"fuelVehicle"),type:"fuel",date,product:String(row[s.productIndex]).trim(),quantity,unitPrice,amount:Math.round(amount*100)/100,station,description:station}};
+  }
+  function analyseFuelRows(rows){
+    const schema=findFuelSchema(rows);if(!schema)throw new Error("Не определены столбцы топлива. Нужен стандартный ППР или заголовки «Дата», «Топливо», «Количество/литры», «Сумма». База не изменена.");
+    const records=[],issues=[];rows.forEach((row,i)=>{if(i===schema.headerIndex)return;const x=fuelRecord(row,schema);if(x.record)records.push({rowNumber:i+1,record:x.record});else if(x.reason!=="Не строка дизельного топлива"&&x.reason!=="Пустая строка")issues.push({rowNumber:i+1,reason:x.reason});});
+    if(!records.length)throw new Error("Подходящие заправки не найдены. Проверьте даты, продукт, литры и сумму. База не изменена.");
+    return {schema,records,issues};
+  }
+  function classifyFineRow(row){const text=row.map(x=>normalizeCell(x)).join(" ");if(/итого|всего за период|общая сумма|итоговая сумма|сумма за период/.test(text))return "";if(/комисс|комиссия/.test(text))return "commission";if(/штраф|постановлен/.test(text))return "fine";return "";}
+  function findFineSchema(rows){
+    for(let r=0;r<Math.min(rows.length,40);r++){
+      const h=rows[r].map(normalizeHeader),date=headerIndex(h,[/^дата(?:\s|$)/,/date/]),fine=[],commission=[],generic=[];
+      for(let i=0;i<h.length;i++){const x=h[i];if(/номер|постановлен|протокол|идентификатор|госномер|регистрац|дата|время|статус|описан|тип наруш|скидк|оплачен|уплачен|остаток|возврат/.test(x))continue;
+        if(/комисс/.test(x)&&(/сумм|размер|начислен|amount|руб/.test(x)||/^комиссия$/.test(x))){commission.push(i);continue;}
+        if(/штраф/.test(x)&&(/сумм|размер|начислен|amount|руб/.test(x)||/^штраф$/.test(x))){fine.push(i);continue;}
+        if(/сумм|начислен|к оплат|размер|amount|руб/.test(x))generic.push(i);
+      }
+      if(date>=0&&(fine.length+commission.length+generic.length))return {mode:"По заголовкам",headerIndex:r,dateIndex:date,fineAmountIndices:fine,commissionAmountIndices:commission,genericAmountIndices:generic};
+    }
+    return {mode:"Без заголовков: одна однозначная сумма",headerIndex:-1,dateIndex:-1,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:[]};
+  }
+  function fineRecord(row,s){
+    if(!row||!row.some(x=>String(x??"").trim()))return {reason:"Пустая строка"};
+    const type=classifyFineRow(row);if(!type)return {reason:"Не штраф/комиссия"};
+    let dateIndex=s.dateIndex,date=dateIndex>=0?parseDateCell(row[dateIndex]):"";
+    if(!date){dateIndex=-1;for(let i=0;i<row.length;i++){const c=row[i],isDate=c instanceof Date||(typeof c==="string"&&/^\s*(?:\d{1,2}[./]\d{1,2}[./]\d{2,4}|\d{4}[-.]\d{1,2}[-.]\d{1,2})/.test(c));if(isDate){date=parseDateCell(c,false);if(date){dateIndex=i;break;}}}if(!date&&typeof row[0]==="number"){date=parseDateCell(row[0],true);if(date)dateIndex=0;}}
+    if(!date)return {reason:"Не распознана дата"};
+    const cols=type==="commission"?(s.commissionAmountIndices.length?s.commissionAmountIndices:s.genericAmountIndices):(s.fineAmountIndices.length?s.fineAmountIndices:s.genericAmountIndices);
+    let amount=0;
+    if(cols.length){const vals=cols.map(i=>parseNum(row[i])).filter(x=>x>0);if(vals.length===1)amount=vals[0];else if(vals.length>1)return {reason:"Несколько суммовых столбцов заполнены — неоднозначно"};}
+    else{const candidates=[];for(let i=0;i<row.length;i++){if(i===dateIndex)continue;const raw=String(row[i]??"").trim();if(!raw||/^\[.*\]$/.test(raw)||/^\d+\s*\/\s*\d+$/.test(raw))continue;const val=parseNum(row[i]),numeric=typeof row[i]==="number"||/[,.]/.test(raw)||/\s/.test(raw)||/[₽р]/i.test(raw);if(val>0&&numeric)candidates.push(val);}if(candidates.length===1)amount=candidates[0];else if(candidates.length>1)return {reason:"Несколько возможных сумм — невозможно выбрать безопасно"};}
+    if(!(amount>0))return {reason:"Сумма не определена"};
+    const description=row.filter((x,i)=>String(x??"").trim()&&i!==dateIndex).map(x=>String(x).trim()).join(" · ");
+    return {record:{id:crypto.randomUUID(),vehicle:importVehicle(row,"fineVehicle"),type,date,amount:Math.round(amount*100)/100,description:description.slice(0,240)}};
+  }
+  function analyseFineRows(rows){
+    const schema=findFineSchema(rows),records=[],issues=[];rows.forEach((row,i)=>{if(i===schema.headerIndex)return;const x=fineRecord(row,schema);if(x.record)records.push({rowNumber:i+1,record:x.record});else if(x.reason!=="Не штраф/комиссия"&&x.reason!=="Пустая строка")issues.push({rowNumber:i+1,reason:x.reason});});
+    if(!records.length)throw new Error("Не найдены однозначные строки штрафов или комиссий. База не изменена. Проверьте столбцы «Дата», «Сумма штрафа», «Комиссия».");
+    return {schema,records,issues};
+  }
+  function renderImportPreview(kind,analysis){
+    const isFuel=kind==="fuel",old=isFuel?db.fuel:db.fines,items=[],seen=[];for(const entry of analysis.records){if(duplicate(old,entry.record)||duplicate(seen,entry.record))continue;items.push(entry);seen.push(entry.record);}
+    const records=items.map(x=>x.record),root=$(isFuel?"fuelImportPreview":"fineImportPreview"),button=$(isFuel?"commitFuelImport":"commitFineImport"),message=$(isFuel?"fuelImportMessage":"fineImportMessage");
+    const litres=isFuel?total(records,x=>x.quantity):0,amount=total(records,x=>x.amount),fines=records.filter(x=>x.type==="fine"),commissions=records.filter(x=>x.type==="commission");
+    let out='<div class="import-preview-summary"><b>Предпросмотр. В базу пока ничего не записано.</b><p>Распознано: '+analysis.records.length+'; новых: '+records.length+'; повторов: '+(analysis.records.length-records.length)+'. Формат: '+esc(analysis.schema.mode)+'.</p>';
+    out+=isFuel?'<p>Будет добавлено: '+qty(litres)+' л на '+money(amount)+'.</p>':'<p>Штрафы: '+fines.length+' на '+money(total(fines,x=>x.amount))+'. Комиссии: '+commissions.length+' на '+money(total(commissions,x=>x.amount))+'.</p>';
+    out+='<p>Строк с замечаниями: '+analysis.issues.length+'.</p></div><div class="table-wrap"><table><thead><tr><th>Строка</th><th>Дата</th><th>Машина</th><th>'+(isFuel?"Литры":"Тип")+'</th><th>Сумма</th><th>Описание</th></tr></thead><tbody>';
+    out+=items.slice(0,12).map(x=>'<tr><td>'+x.rowNumber+'</td><td>'+dateRu(x.record.date)+'</td><td>'+esc(x.record.vehicle)+'</td><td>'+(isFuel?qty(x.record.quantity)+" л":(x.record.type==="fine"?"Штраф":"Комиссия"))+'</td><td>'+money(x.record.amount)+'</td><td>'+esc(isFuel?x.record.station:x.record.description)+'</td></tr>').join("");
+    out+='</tbody></table></div>';if(records.length>12)out+='<p class="help">Показаны первые 12 строк. Итог рассчитан по всем новым записям.</p>';
+    if(analysis.issues.length)out+='<p class="help">Замечания: '+analysis.issues.slice(0,5).map(x=>"строка "+x.rowNumber+": "+esc(x.reason)).join("; ")+'</p>';
+    if(!records.length)out+='<p class="message error">Нет новых записей для добавления.</p>';
+    root.innerHTML=out;button.disabled=records.length===0;message.className="message";message.textContent="Сверьте суммы и строки. Запись произойдёт только после отдельного подтверждения.";
+    if(isFuel)pendingFuelImport={records};else pendingFineImport={records};
   }
     function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
   $("importFuel").onclick=async()=>{
-    const msg=$("fuelImportMessage");msg.className="message";msg.textContent="Читаю файл…";
-    try{
-      const rows=await readRows($("fuelFile").files[0]),parsed=rows.map(fuelRow).filter(Boolean),added=[];
-      for(const x of parsed)if(!duplicate(db.fuel,x)){db.fuel.push(x);added.push(x);}
-      save();
-      msg.textContent=`Распознано строк: ${parsed.length}; добавлено новых: ${added.length}; дублей: ${parsed.length-added.length}. Новые записи: ${qty(total(added,x=>x.quantity))} л на ${money(total(added,x=>x.amount))}. Машина: ${$("fuelVehicle").value}. Сравните итог с отчётом ППР.`;
-      if(!parsed.length){msg.className="message error";msg.textContent="Не найдены строки ДТ/ДТ2. Проверьте формат ППР и расположение столбцов.";}
-    }catch(e){msg.className="message error";msg.textContent=e.message;}
+    const msg=$("fuelImportMessage");
+    try{pendingFuelImport=null;$("commitFuelImport").disabled=true;$("fuelImportPreview").innerHTML="";msg.className="message";msg.textContent="Проверяю файл. Данные не сохраняются…";renderImportPreview("fuel",analyseFuelRows(await readRows($("fuelFile").files[0])));}
+    catch(error){msg.className="message error";msg.textContent=error.message;$("fuelImportPreview").innerHTML="";$("commitFuelImport").disabled=true;}
+  };
+  $("commitFuelImport").onclick=()=>{
+    if(!pendingFuelImport)return;const added=[];for(const record of pendingFuelImport.records)if(!duplicate(db.fuel,record)){db.fuel.push(record);added.push(record);}
+    if(!added.length){toast("Новых записей нет.");return;}save();pendingFuelImport=null;$("commitFuelImport").disabled=true;$("fuelImportPreview").innerHTML="";
+    $("fuelImportMessage").textContent="Добавлено: "+added.length+" заправок, "+qty(total(added,x=>x.quantity))+" л, "+money(total(added,x=>x.amount))+".";
   };
   $("importFines").onclick=async()=>{
-    const msg=$("fineImportMessage");msg.className="message";msg.textContent="Читаю файл…";
-    try{
-      const rows=await readRows($("fineFile").files[0]);
-      const header=findFineHeader(rows);
-      const parsed=rows.map((row,index)=>index===header.index?null:fineRow(row,header.headers)).filter(Boolean);
-      const added=[];
-      for(const x of parsed)if(!duplicate(db.fines,x)){db.fines.push(x);added.push(x);}
-      save();
-      const fineRows=added.filter(x=>x.type==="fine"),commissionRows=added.filter(x=>x.type==="commission");
-      const fineSum=total(fineRows,x=>x.amount),commissionSum=total(commissionRows,x=>x.amount);
-      msg.textContent=`Распознано: ${parsed.length}; добавлено: ${added.length}; дублей пропущено: ${parsed.length-added.length}. Штрафы: ${fineRows.length} на ${money(fineSum)}. Комиссии: ${commissionRows.length} на ${money(commissionSum)}. Машина: ${$("fineVehicle").value}. Проверьте итоговые суммы с отчётом.`;
-      if(!parsed.length){msg.className="message error";msg.textContent="Не удалось распознать строки штрафов. Нужен исходный Excel/CSV для точной настройки структуры столбцов."}
-    }catch(e){msg.className="message error";msg.textContent=e.message;}
+    const msg=$("fineImportMessage");
+    try{pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";msg.className="message";msg.textContent="Проверяю файл. Данные не сохраняются…";renderImportPreview("fine",analyseFineRows(await readRows($("fineFile").files[0])));}
+    catch(error){msg.className="message error";msg.textContent=error.message;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;}
   };
+  $("commitFineImport").onclick=()=>{
+    if(!pendingFineImport)return;const added=[];for(const record of pendingFineImport.records)if(!duplicate(db.fines,record)){db.fines.push(record);added.push(record);}
+    if(!added.length){toast("Новых записей нет.");return;}save();pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";
+    const f=added.filter(x=>x.type==="fine"),c=added.filter(x=>x.type==="commission");
+    $("fineImportMessage").textContent="Штрафы: "+f.length+" на "+money(total(f,x=>x.amount))+". Комиссии: "+c.length+" на "+money(total(c,x=>x.amount))+".";
+  };
+  $("fuelFile").addEventListener("change",()=>{pendingFuelImport=null;$("fuelImportPreview").innerHTML="";$("commitFuelImport").disabled=true;$("fuelImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
+  $("fineFile").addEventListener("change",()=>{pendingFineImport=null;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;$("fineImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
   $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value);if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle:$("manualFineVehicle").value,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:$("manualFineDescription").value});save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена.");};
   $("addVehicleCost").onclick=()=>{
     const vehicle=$("vehicleCostVehicle").value,category=$("vehicleCostCategory").value,date=$("vehicleCostDate").value||todayISO();
