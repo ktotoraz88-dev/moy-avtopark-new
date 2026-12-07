@@ -402,13 +402,22 @@
   $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин Государственные номера. Дополнительные карточки можно добавить в следующем обновлении.");
   function parseNum(x){
     if(typeof x==="number")return Number.isFinite(x)?x:0;
-    let s=String(x??"").trim().replace(/[\\s\\u00a0\\u202f]/g,"").replace(/[₽руб.р]/gi,"").replace(/[^0-9,.-]/g,"");
+    let s=String(x??"").trim().replace(/[\s\u00a0\u202f]/g,"").replace(/[₽руб.р]/gi,"").replace(/[^0-9,.-]/g,"");
     if(!s||s==="-"||s==="."||s===",")return 0;
     const comma=s.lastIndexOf(","),dot=s.lastIndexOf(".");
-    if(comma>=0&&dot>=0){if(comma>dot)s=s.replace(/\\./g,"").replace(",",".");else s=s.replace(/,/g,"");}
-    else if(comma>=0){const p=s.split(",");s=p.length>2?p.slice(0,-1).join("")+"."+p.at(-1):s.replace(",",".");}
-    else if(dot>=0){const p=s.split(".");if(p.length>2)s=p.slice(0,-1).join("")+"."+p.at(-1);else if(p.length===2&&p[1].length===3)s=p.join("");}
-    const n=Number(s);return Number.isFinite(n)?n:0;
+    if(comma>=0&&dot>=0){
+      if(comma>dot)s=s.replace(/\./g,"").replace(",",".");
+      else s=s.replace(/,/g,"");
+    }else if(comma>=0){
+      const parts=s.split(",");
+      s=parts.length>2?parts.slice(0,-1).join("")+"."+parts.at(-1):s.replace(",",".");
+    }else if(dot>=0){
+      const parts=s.split(".");
+      if(parts.length>2)s=parts.slice(0,-1).join("")+"."+parts.at(-1);
+      else if(parts.length===2&&parts[1].length===3)s=parts.join("");
+    }
+    const n=Number(s);
+    return Number.isFinite(n)?n:0;
   }
   function importVehicle(row,selectorId){
     const norm=value=>String(value??"").toUpperCase().replace(/[\\s-]/g,"");
