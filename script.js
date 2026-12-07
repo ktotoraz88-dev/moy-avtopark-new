@@ -500,21 +500,32 @@
     if(!records.length)throw new Error("Подходящие заправки не найдены. Проверьте даты, продукт, литры и сумму. База не изменена.");
     return {schema,records,issues};
   }
-  function classifyFineRow(row){const text=row.map(x=>normalizeCell(x)).join(" ");if(/итого|всего за период|общая сумма|итоговая сумма|сумма за период/.test(text))return "";if(/комисс|комиссия/.test(text))return "commission";if(/штраф|постановлен/.test(text))return "fine";return "";}
+  function classifyFineRow(row){const text=row.map(x=>normalizeCell(x)).join(" ");if(/итого|всего за период|общая сумма|итоговая сумма|сумма за период/.test(text))return "";if(/комисс|комиссия банка|банковская комис/.test(text))return "commission";if(/штраф|постановлен|административн/.test(text))return "fine";return "";}
   function findFineSchema(rows){
-    for(let r=0;r<Math.min(rows.length,40);r++){
-      const h=rows[r].map(normalizeHeader),date=headerIndex(h,[/^дата(?:\s|$)/,/date/]),fine=[],commission=[],generic=[];
+    const limit=Math.min(rows.length,60);
+    for(let r=0;r<limit;r++){
+      // Reports often use two header rows: e.g. "Штраф" above "Сумма".
+      const raw=rows[r].map(x=>String(x??"").trim());
+      const prev=r>0?rows[r-1].map(x=>String(x??"").trim()):[];
+      const h=raw.map((x,i)=>normalizeHeader([prev[i],x].filter(Boolean).join(" ")));
+      const single=raw.map(normalizeHeader);
+      const date=headerIndex(h,[/\bдата\b/,/date/])>=0?headerIndex(h,[/\bдата\b/,/date/]):headerIndex(single,[/^дата(?:\s|$)/,/date/]);
+      const fine=[],commission=[],generic=[];
       for(let i=0;i<h.length;i++){
-        const x=h[i];
-        if(/номер|постановлен|протокол|идентификатор|госномер|регистрац|дата|время|статус|описан|тип наруш|скидк|оплачен|уплачен|остаток|возврат/.test(x))continue;
-        if(/комисс/.test(x)&&(/сумм|размер|начислен|amount|руб/.test(x)||/^комиссия$/.test(x))){commission.push(i);continue;}
-        if(/штраф/.test(x)&&(/сумм|размер|начислен|amount|руб/.test(x)||/^штрафы?$/.test(x))){fine.push(i);continue;}
-        if(/сумм|начислен|к оплат|размер|amount|руб/.test(x))generic.push(i);
+        const x=h[i],xs=single[i];
+        if(/номер|постановлен|протокол|идентификатор|госномер|регистрац|дата|время|статус|описан|тип наруш|скидк|оплачен|уплачен|остаток|возврат|плательщик|орган/.test(x))continue;
+        const amountLike=/сумм|размер|начислен|к оплат|amount|руб|итого/.test(x)||/^(штрафы?|комиссия|комиссии)$/.test(xs);
+        if(!amountLike)continue;
+        if(/комисс/.test(x)){commission.push(i);continue;}
+        if(/штраф|постановлен|взыскан/.test(x)){fine.push(i);continue;}
+        generic.push(i);
       }
-      if(fine.length||commission.length)return {mode:"По заголовкам: отдельные столбцы штрафа и комиссии",headerIndex:r,dateIndex:date,fineAmountIndices:fine,commissionAmountIndices:commission,genericAmountIndices:generic};
-      if(date>=0&&generic.length)return {mode:"По заголовкам: дата и общая сумма",headerIndex:r,dateIndex:date,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:generic};
+      if(fine.length||commission.length){
+        return {mode:"По объединённым заголовкам (возможны 2 строки)",headerIndex:r,dateIndex:date,fineAmountIndices:fine,commissionAmountIndices:commission,genericAmountIndices:generic};
+      }
+      if(date>=0&&generic.length)return {mode:"По заголовкам: дата и сумма; тип строки определяем по содержимому",headerIndex:r,dateIndex:date,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:generic};
     }
-    return {mode:"Без заголовков: одна однозначная сумма",headerIndex:-1,dateIndex:-1,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:[]};
+    return {mode:"Без заголовков: эвристика по строкам",headerIndex:-1,dateIndex:-1,fineAmountIndices:[],commissionAmountIndices:[],genericAmountIndices:[]};
   }
   function fineDateInfo(row,s){
     if(s.dateIndex>=0){const date=parseDateCell(row[s.dateIndex],true);if(date)return {date,index:s.dateIndex};}
@@ -552,7 +563,7 @@
         if(!found&&row.some(x=>String(x??"").trim()))issues.push({rowNumber:i+1,reason:"В столбцах суммы штрафа и комиссии нет положительной суммы"});
         return;
       }
-      const type=classifyFineRow(row);if(!type)return;
+      let type=classifyFineRow(row);if(!type&&schema.genericAmountIndices.length){const fineText=row.map(x=>normalizeCell(x)).join(" ");if(/штраф|постановлен|взыскан/.test(fineText))type="fine";else if(/комисс/.test(fineText))type="commission";else return;}if(!type)return;
       const dateInfo=fineDateInfo(row,schema);if(!dateInfo.date){issues.push({rowNumber:i+1,reason:"Не распознана дата"});return;}
       const cols=schema.genericAmountIndices;
       let amount=0;
