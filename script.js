@@ -560,7 +560,15 @@
         const dateInfo=fineDateInfo(row,schema);
         if(!dateInfo.date){if(row.some((x,j)=>[...schema.fineAmountIndices,...schema.commissionAmountIndices].includes(j)&&parseNum(x)>0))issues.push({rowNumber:i+1,reason:"Не распознана дата"});return;}
         let found=0;
-        for(const [type,indices,label] of [["fine",schema.fineAmountIndices,"штрафа"],["commission",schema.commissionAmountIndices,"комиссии"]]){
+        const commissionRowType=classifyFineRow(row);
+        const commissionAlreadyInDedicatedColumn=schema.commissionAmountIndices.some(index=>parseNum(row[index])>0);
+        const commissionAlreadyInGenericColumn=schema.genericAmountIndices.some(index=>parseNum(row[index])>0);
+        // Некоторые выгрузки ППР подписывают числовой столбец как «Штрафы»,
+        // хотя отдельная строка явно помечена «комиссия». Переклассифицируем
+        // только такую строку; обычные строки штрафов остаются без изменений.
+        const commissionFallback=commissionRowType==="commission"&&!commissionAlreadyInDedicatedColumn&&!commissionAlreadyInGenericColumn;
+        for(const [baseType,indices,label] of [["fine",schema.fineAmountIndices,"штрафа"],["commission",schema.commissionAmountIndices,"комиссии"]]){
+          const type=baseType==="fine"&&commissionFallback?"commission":baseType;
           const values=indices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
           if(values.length>1){issues.push({rowNumber:i+1,reason:"Заполнено несколько столбцов суммы "+label+" — строка пропущена"});continue;}
           if(values.length===1){records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,values[0].amount,indices)});found++;}
