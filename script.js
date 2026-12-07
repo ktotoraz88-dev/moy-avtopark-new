@@ -313,7 +313,7 @@
 
   function reportRange(){
     const mode=$("reportPeriodSelect")?.value||"all",today=todayISO();
-    let from="",to=today;
+    let from="",to="9999-12-31";
     if(mode==="year"){const y=Number($("reportYear")?.value)||new Date().getFullYear();from=y+"-01-01";to=y+"-12-31";}
     else if(mode==="month"){const m=$("reportMonth")?.value||currentMonth();from=m+"-01";to=m+"-"+String(new Date(Number(m.slice(0,4)),Number(m.slice(5,7)),0).getDate()).padStart(2,"0");}
     else if(mode==="day"){from=to=$("reportDay")?.value||today;}
