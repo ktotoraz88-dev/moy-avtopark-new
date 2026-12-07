@@ -128,17 +128,35 @@
     $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
   }
   function renderFleet(){
-    $("vehicleGrid").innerHTML=VEHICLES.map(v=>`<button class="vehicle-card ${selectedVehicle===v?"selected":""}" data-vehicle="${v}"><div class="truck-icon">🚛</div><strong>${v}</strong><small>HOWO · Самосвал</small><div class="card-total">${money(sumFuel(v)+sumFine(v)+sumRepair(v)+sumLeasing(v)+sumVehicleCosts(v)+depreciationForAll(v))}</div><small>Учтённые расходы</small></button>`).join("");
-    $("vehicleDetail").innerHTML=`<div class="vehicle-detail-head"><div><div class="eyebrow">КАРТОЧКА МАШИНЫ</div><h3>${selectedVehicle} · HOWO</h3></div><span class="pill">Выбрана</span></div><div class="detail-metrics">
-      <div class="detail-metric"><small>Топливо</small><b>${money(sumFuel(selectedVehicle))}</b></div>
-      <div class="detail-metric"><small>Штрафы</small><b>${money(sumFine(selectedVehicle,"fine"))}</b></div>
-      <div class="detail-metric"><small>Комиссии</small><b>${money(sumFine(selectedVehicle,"commission"))}</b></div>
-      <div class="detail-metric"><small>Ремонты</small><b>${money(sumRepair(selectedVehicle))}</b></div>\n      <div class="detail-metric"><small>Пробег по GPS</small><b>${(db.vehicles.find(x=>x.number===selectedVehicle)?.mileage>0)?qty(db.vehicles.find(x=>x.number===selectedVehicle).mileage)+" км":"—"}</b></div><div class="detail-metric"><small>Уровень топлива по GPS</small><b>${db.vehicles.find(x=>x.number===selectedVehicle)?.fuelLevel!=null?qty(db.vehicles.find(x=>x.number===selectedVehicle).fuelLevel)+(db.vehicles.find(x=>x.number===selectedVehicle).fuelUnit==="%"?" %":db.vehicles.find(x=>x.number===selectedVehicle).fuelUnit==="л"?" л":""):"—"}</b></div>
-      <div class="detail-metric"><small>Расход по датчику</small><b>${db.vehicles.find(x=>x.number===selectedVehicle)?.fuelConsumption!=null?qty(db.vehicles.find(x=>x.number===selectedVehicle).fuelConsumption)+" "+(db.vehicles.find(x=>x.number===selectedVehicle).fuelConsumptionUnit||"л"):"Нет данных"}</b></div>
-      <div class="detail-metric"><small>Зажигание</small><b>${typeof db.vehicles.find(x=>x.number===selectedVehicle)?.ignitionOn==="boolean"?(db.vehicles.find(x=>x.number===selectedVehicle).ignitionOn?"Включено":"Выключено"):"Нет данных датчика"}</b></div>
-    </div><div class="section-toolbar" style="margin:18px 0 0"><p>Загрузить отчёт именно для ${selectedVehicle}</p><div><button class="btn btn-ghost" id="vehicleFuelGo">Загрузить топливо</button> <button class="btn btn-ghost" id="vehicleFineGo">Загрузить штрафы</button></div></div>`;
-    $("vehicleFuelGo").onclick=()=>{navigate("fuel");$("fuelVehicle").value=selectedVehicle;};
-    $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=selectedVehicle;};
+    const v=selectedVehicle,vehicle=db.vehicles.find(x=>x.number===v)||{};
+    const income=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount);
+    const overhead=income*OVERHEAD_RATE;
+    const financeExpenses=sumFin(v,"expense");
+    const depreciation=depreciationForAll(v);
+    const categories=[
+      ["Топливо",sumFuel(v)],["Штрафы",sumFine(v,"fine")],["Комиссии",sumFine(v,"commission")],
+      ["Ремонты",sumRepair(v)],["Лизинг",sumLeasing(v)],["Документы и прочее",sumVehicleCosts(v)],
+      ["Финансовые расходы",financeExpenses],["Амортизация (оценка)",depreciation],["Накладные 15%",overhead]
+    ];
+    const expenseTotal=categories.reduce((a,x)=>a+x[1],0);
+    const operations=[
+      ...vFuel(v).map(x=>({...x,label:"Топливо",detail:(x.product||"ДТ")+(x.quantity!=null?" · "+qty(x.quantity)+" л":"")})),
+      ...vFines(v).map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия",detail:x.description||""})),
+      ...vRepairs(v).map(x=>({...x,label:"Ремонт",detail:x.title||x.description||""})),
+      ...db.leasing.filter(x=>x.vehicle===v).map(x=>({...x,label:"Лизинг",detail:x.description||"Лизинговый платёж"})),
+      ...db.vehicleCosts.filter(x=>x.vehicle===v).map(x=>({...x,label:x.category||"Расход по машине",detail:x.description||""})),
+      ...vFinance(v).map(x=>({...x,label:x.type==="income"?"Доход":"Расход",detail:[x.category,x.description].filter(Boolean).join(" · ")}))
+    ].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    const opRows=operations.length?operations.slice(0,60).map(x=>'<div class="recent-item"><div><b>'+esc(x.label)+' · '+dateRu(x.date)+'</b><small>'+esc(x.detail||"—")+'</small></div><span class="amount">'+money(x.amount)+'</span></div>').join(""):'<p class="help">Операций по этой машине пока нет.</p>';
+    $("vehicleGrid").innerHTML=VEHICLES.map(n=>'<button class="vehicle-card '+(selectedVehicle===n?"selected":"")+'" data-vehicle="'+n+'"><div class="truck-icon">🚛</div><strong>'+n+'</strong><small>HOWO · Самосвал</small><div class="card-total">'+money(sumFuel(n)+sumFine(n)+sumRepair(n)+sumLeasing(n)+sumVehicleCosts(n)+sumFin(n,"expense")+depreciationForAll(n)+((sumFin(n,"income")+total(db.trips.filter(x=>x.vehicle===n),x=>x.amount))*OVERHEAD_RATE))+'</div><small>Учтённые расходы</small></button>').join("");
+    $("vehicleDetail").innerHTML='<div class="vehicle-detail-head"><div><div class="eyebrow">КАРТОЧКА МАШИНЫ</div><h3>'+v+' · '+esc(vehicle.brand||"HOWO")+'</h3></div><span class="pill">Выбрана</span></div><div class="detail-metrics">'+
+      categories.map(x=>'<div class="detail-metric"><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join("")+
+      '<div class="detail-metric"><small>Всего расходов</small><b>'+money(expenseTotal)+'</b></div><div class="detail-metric"><small>Доходы</small><b>'+money(income)+'</b></div><div class="detail-metric"><small>Результат</small><b>'+money(income-expenseTotal)+'</b></div>'+
+      '<div class="detail-metric"><small>Пробег по GPS</small><b>'+((vehicle.mileage>0)?qty(vehicle.mileage)+" км":"—")+'</b></div><div class="detail-metric"><small>Уровень топлива по GPS</small><b>'+(vehicle.fuelLevel!=null?qty(vehicle.fuelLevel)+(vehicle.fuelUnit==="%"?" %":vehicle.fuelUnit==="л"?" л":""):"—")+'</b></div><div class="detail-metric"><small>Расход по датчику</small><b>'+(vehicle.fuelConsumption!=null?qty(vehicle.fuelConsumption)+" "+(vehicle.fuelConsumptionUnit||"л"):"Нет данных")+'</b></div><div class="detail-metric"><small>Зажигание</small><b>'+(typeof vehicle.ignitionOn==="boolean"?(vehicle.ignitionOn?"Включено":"Выключено"):"Нет данных датчика")+'</b></div></div>'+
+      '<h4 style="margin:22px 0 10px">История расходов и операций</h4><div class="recent-list">'+opRows+'</div>'+
+      '<div class="section-toolbar" style="margin:18px 0 0"><p>Загрузить отчёт именно для '+v+'</p><div><button class="btn btn-ghost" id="vehicleFuelGo">Загрузить топливо</button> <button class="btn btn-ghost" id="vehicleFineGo">Загрузить штрафы</button></div></div>';
+    $("vehicleFuelGo").onclick=()=>{navigate("fuel");$("fuelVehicle").value=v;};
+    $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=v;};
   }
   function renderTables(){
     const selectedFuelVehicle=$("fuelVehicle")?.value||VEHICLES[0]; $("fuelTable").innerHTML=db.fuel.filter(x=>x.vehicle===selectedFuelVehicle).slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.product||"ДТ")}</td><td>${qty(x.quantity)} л</td><td>${money(x.amount)}</td><td>${esc(x.station||"—")}</td><td><button class="text-btn" data-delete-record="fuel" data-record-index="${db.fuel.indexOf(x)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Пока нет записей</td></tr>';
