@@ -731,7 +731,7 @@
   $("leasingDate").value=todayISO();
   $("vehicleCostDate").value=todayISO();
   $("depreciationMonth").value=currentMonth();
-  ["manualFineDate","financeDate","repairDate","dailyReportDate","driverPayDate","unexpectedDate"].forEach(id=>$(id).value=todayISO());
+  ["manualFineDate","financeDate","repairDate","dailyReportDate","driverPayDate","unexpectedDate"].forEach(id=>{const el=$(id);if(el)el.value=todayISO();});
   $("dailyReportDate").addEventListener("change",renderDailyReport);
   renderDailyReport();
   const monthlyReportMonth=$("monthlyReportMonth");
