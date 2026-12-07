@@ -59,7 +59,27 @@
     }
     return out;
   }
-  function mergeRecords(local,remote,semanticFineDedup=false){
+function dedupeVehicleSnapshots(records){
+    const byNumber=new Map(),withoutNumber=[];
+    for(const item of Array.isArray(records)?records:[]){
+      const number=String(item?.number||"").trim();
+      if(!number){withoutNumber.push(item);continue;}
+      const old=byNumber.get(number);
+      if(!old){byNumber.set(number,{...item});continue;}
+      const merged={...old,...item};
+      const gpsSource=(Date.parse(item.gpsStatusUpdatedAt||"")||0)>=(Date.parse(old.gpsStatusUpdatedAt||"")||0)?item:old;
+      for(const key of ["status","gpsSpeed","ignitionOn","gpsStatusUpdatedAt"]){
+        if(Object.prototype.hasOwnProperty.call(gpsSource,key))merged[key]=gpsSource[key];
+      }
+      const mileageSource=(Date.parse(item.mileageUpdatedAt||"")||0)>=(Date.parse(old.mileageUpdatedAt||"")||0)?item:old;
+      for(const key of ["mileage","mileageUpdatedAt"]){
+        if(Object.prototype.hasOwnProperty.call(mileageSource,key))merged[key]=mileageSource[key];
+      }
+      byNumber.set(number,merged);
+    }
+    return [...byNumber.values(),...withoutNumber];
+  }
+    function mergeRecords(local,remote,semanticFineDedup=false){
     return dedupeRecords([...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])],semanticFineDedup);
   }
   function mergeFleetData(local,remote){
@@ -78,6 +98,7 @@
     try{
       for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines");
       db.fines=dedupeFineRecords(db.fines);
+      db.vehicles=dedupeVehicleSnapshots(db.vehicles);
       localStorage.setItem(KEY,JSON.stringify(db));
       const {data,error}=await cloud.from("fleet_app_data").upsert({user_id:SHARED_FLEET_ID,data:db,updated_at:new Date().toISOString()},{onConflict:"user_id"});
       if(error)throw error;
@@ -99,6 +120,7 @@
         // duplicate rows from an older localStorage snapshot.
         for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines");
         db.fines=dedupeFineRecords(data.data.fines);
+        db.vehicles=dedupeVehicleSnapshots(db.vehicles);
         migrateVehicleNames(db);
         for(const k of DATA_ARRAYS)if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
@@ -167,7 +189,7 @@
     const fuel=total(db.fuel,x=>x.amount), fines=total(db.fines.filter(x=>x.type==="fine"),x=>x.amount), comm=total(db.fines.filter(x=>x.type==="commission"),x=>x.amount);
     const income=revenueTotal(), overhead=overheadTotal(), expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+fuel+fines+comm+total(db.repairs,x=>x.amount)+total(db.leasing,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll()+overhead;
     $("dashboardStats").innerHTML=[
-      cardStat("Машин в автопарке",db.vehicles.length,"Самосвалы HOWO","▤"),
+      cardStat("Машин в автопарке",new Set(db.vehicles.map(v=>String(v?.number||"").trim()).filter(Boolean)).size,"Самосвалы HOWO","▤"),
       cardStat("Топливо всего",money(fuel),qty(total(db.fuel,x=>x.quantity))+" л","⛽"),
       cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
       cardStat("Финансовый результат",money(income-expenses),"Включены лизинг, документы, амортизация и накладные 15%","↗")
