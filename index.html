@@ -119,20 +119,20 @@
       </section>
       <section class="page" id="page-trips">
         <div class="section-toolbar"><div><h2>Учёт рейсов</h2><p>Записывайте поездки по каждой машине. Пока рейсы добавляются вручную — автоматическое определение через GPStat ещё не подтверждено.</p></div><button class="btn btn-ghost" data-export="trips">Скачать CSV</button></div>
-        <div class="panel manual-panel"><h3>Добавить рейс</h3><div class="form-grid">
-          <label>Дата рейса<input type="date" id="tripDate"></label>
+        <div class="panel manual-panel"><h3>Добавить рейс или несколько рейсов</h3><div class="form-grid">
+          <label>С даты<input type="date" id="tripDate"></label><label>По дату<input type="date" id="tripDateTo"></label>
           <label>Машина<select id="tripVehicle"></select></label>
           <label>Водитель<select id="tripDriver"><option value="">Не выбран</option></select></label>
           
           
-          <label>Откуда<input id="tripFrom" placeholder="Пункт отправления"></label>
-          <label>Куда<input id="tripTo" placeholder="Пункт назначения"></label>
-          <label>Пробег за рейс, км<input type="number" min="0" step="0.1" id="tripMileage"></label>
+          <label>Место проведения / пункт<input id="tripFrom" placeholder="Укажите место"></label>
+          
+          <label>Пробег за рейс, км<input type="number" min="0" step="0.1" id="tripMileage"></label><label>Количество рейсов<input type="number" min="1" step="1" value="1" id="tripCount"></label>
           
           
         </div><button class="btn btn-primary" id="addTrip">Сохранить рейс</button><div id="tripMessage" class="message"></div></div>
         <div class="stats-grid compact" id="tripStats"></div>
-        <div class="panel"><div class="panel-head"><h3>Список рейсов</h3></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Водитель</th><th>Откуда</th><th>Куда</th><th>Км</th><th></th></tr></thead><tbody id="tripTable"></tbody></table></div></div>
+        <div class="panel"><div class="panel-head"><h3>Список рейсов</h3></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Водитель</th><th>Место проведения / пункт</th><th>Км</th><th></th></tr></thead><tbody id="tripTable"></tbody></table></div></div>
       </section>
       <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по выбранному периоду.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="panel"><div class="form-grid"><label>Период отчёта<select id="reportPeriodSelect"><option value="all">За всё время</option><option value="year">За год</option><option value="month">За месяц</option><option value="day">За день</option><option value="custom">С даты по дату</option></select></label><label id="reportYearWrap" hidden>Выбрать год<input type="number" id="reportYear" min="2000" max="2100"></label><label id="reportMonthWrap" hidden>Выбрать месяц<input type="month" id="reportMonth"></label><label id="reportDayWrap" hidden>Выбрать дату<input type="date" id="reportDay"></label><label id="reportFromWrap" hidden>С даты<input type="date" id="reportFrom"></label><label id="reportToWrap" hidden>По дату<input type="date" id="reportTo"></label></div></div><div class="panel"><div class="stats-grid compact" id="reportStats"></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Страховки и прочее, ₽</th><th>Лизинг, ₽</th><th>Амортизация (оценка), ₽</th><th>Накладные, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
       <footer>Мой автопарк · <span id="footerYear"></span></footer>
