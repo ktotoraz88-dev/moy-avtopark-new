@@ -572,7 +572,7 @@ function dedupeVehicleSnapshots(records){
     const n=Number(s);
     return Number.isFinite(n)?n:0;
   }
-  let pendingFuelImport=null,pendingFineImport=null;
+  let pendingFuelImport=null,pendingFineImport=null,pendingTripExcel=null;
   function normalizeCell(v){return String(v??"").toLowerCase().replace(/ё/g,"е").replace(/\u00a0/g," ").replace(/\s+/g," ").trim();}
   function normalizeHeader(v){return normalizeCell(v).replace(/[№#]/g," ").replace(/[^a-zа-я0-9]+/g," ").replace(/\s+/g," ").trim();}
   function importVehicle(row,selectorId){const norm=v=>String(v??"").toUpperCase().replace(/[\s-]/g,"");for(const cell of row){const t=norm(cell),found=VEHICLES.find(v=>t===norm(v)||t.includes(norm(v)));if(found)return found;}return $(selectorId)?.value||VEHICLES[0];}
@@ -624,6 +624,88 @@ function dedupeVehicleSnapshots(records){
     if(!selected||!selected.rows.length)throw new Error("На листах Excel нет строк с данными.");
     return selected.rows;
   }
+  function tripExcelId(key){
+    let h=2166136261;for(let i=0;i<key.length;i++){h^=key.charCodeAt(i);h=Math.imul(h,16777619);}
+    return "excel-trip-"+(h>>>0).toString(36);
+  }
+  async function analyseTripExcel(file){
+    if(!file)throw new Error("Сначала выберите Excel-файл реестра.");
+    if(!window.XLSX)throw new Error("Не загрузилась библиотека Excel. Обновите страницу и попробуйте ещё раз.");
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+    const expected=["Заинск","Альметьевск","Бугульма","Азнакаево"];
+    const missing=expected.filter(name=>!wb.SheetNames.includes(name));
+    if(missing.length)throw new Error("В файле не найдены вкладки: "+missing.join(", ")+". Нужен реестр с четырьмя городами.");
+    const records=[],issues=[],cityTotals={};
+    for(const city of expected){
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[city],{header:1,defval:"",raw:true});
+      const reportTitle=String(rows[0]?.[0]||"").trim();
+      let lastDate="",lastPlate="";
+      for(let i=5;i<rows.length;i++){
+        const row=rows[i]||[];
+        const first=String(row[0]??"").trim();
+        if(/итого/i.test(first))continue;
+        const plateRaw=String(row[4]||lastPlate||"").trim();
+        if(plateRaw)lastPlate=plateRaw;
+        const plateKey=plateRaw.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"");
+        const vehicle=VEHICLES.find(v=>v.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"")===plateKey);
+        const rowDate=parseDateCell(row[3])||lastDate;
+        if(rowDate)lastDate=rowDate;
+        const tonnes=parseNum(row[16]),distance=parseNum(row[17]),rate=parseNum(row[19]);
+        let net=parseNum(row[20]),gross=parseNum(row[21]);
+        if(!(net>0)&&tonnes>0&&rate>0)net=tonnes*rate;
+        if(!(gross>0)&&net>0)gross=net*1.22;
+        if(!(net>0)&&gross>0)net=gross/1.22;
+        if(!(tonnes>0)||!(distance>0)||!(gross>0))continue;
+        if(!vehicle){issues.push({city,row:i+1,reason:"Не удалось сопоставить госномер: "+(plateRaw||"пусто")});continue;}
+        if(!rowDate){issues.push({city,row:i+1,reason:"Не указана дата и её нельзя взять из предыдущей строки"});continue;}
+        const orderNo=String(row[1]||row[13]||"").trim();
+        const sourceKey=city+"|"+reportTitle+"|"+(orderNo?"order:"+orderNo:"row:"+(i+1));
+        const loading=String(row[11]||"").trim(),unloading=String(row[12]||"").trim();
+        const driver=String(row[23]||"").trim();
+        const record={id:tripExcelId(sourceKey),sourceKey,source:"excel-register",city,date:rowDate,vehicle,driver,from:[loading,unloading].filter(Boolean).join(" → ")||"—",mileage:distance,amount:gross,amountNet:net,tonnes,distance,rate,objectCode:String(row[14]||""),cargo:String(row[15]||""),orderNo,loading,unloading};
+        records.push({rowNumber:i+1,record});
+        cityTotals[city]=(cityTotals[city]||0)+gross;
+      }
+    }
+    if(!records.length)throw new Error("Не найдено ни одной строки с количеством, расстоянием и суммой. Проверьте, что загружен исходный реестр.");
+    return {records,issues,cityTotals,sheets:expected.length};
+  }
+  function renderTripExcelPreview(analysis){
+    const existing=new Map(db.trips.filter(x=>x.sourceKey).map(x=>[x.sourceKey,x]));
+    const additions=[],updates=[];
+    for(const item of analysis.records){
+      const old=existing.get(item.record.sourceKey);
+      if(!old)additions.push(item);
+      else if(["date","vehicle","driver","from","mileage","amount","amountNet","tonnes","objectCode","cargo"].some(k=>String(old[k]??"")!==String(item.record[k]??"")))updates.push(item);
+    }
+    const root=$("tripExcelPreview");
+    let html='<div class="import-preview-summary"><b>Предпросмотр реестра. Данные пока не сохранены.</b><p>Распознано рейсов: '+analysis.records.length+'. Новых: '+additions.length+'. Обновятся по тому же заказу: '+updates.length+'. Пропущено с замечаниями: '+analysis.issues.length+'.</p><p>Доход берётся из столбца «Стоимость с НДС»; если в файле он пустой, рассчитывается как стоимость без НДС × 1,22.</p>';
+    html+='<p>'+Object.entries(analysis.cityTotals).map(([city,sum])=>esc(city)+': <b>'+money(sum)+'</b>').join(" · ")+'</p></div><div class="table-wrap"><table><thead><tr><th>Город</th><th>Дата</th><th>Машина</th><th>Тонн</th><th>Км</th><th>Доход с НДС</th><th>Заказ</th></tr></thead><tbody>';
+    html+=analysis.records.slice(0,15).map(x=>'<tr><td>'+esc(x.record.city)+'</td><td>'+dateRu(x.record.date)+'</td><td>'+esc(x.record.vehicle)+'</td><td>'+qty(x.record.tonnes)+'</td><td>'+qty(x.record.distance)+'</td><td>'+money(x.record.amount)+'</td><td>'+esc(x.record.orderNo||"—")+'</td></tr>').join("");
+    html+='</tbody></table></div>';
+    if(analysis.records.length>15)html+='<p class="help">Показаны первые 15 строк из '+analysis.records.length+'.</p>';
+    if(analysis.issues.length)html+='<p class="help">Замечания: '+analysis.issues.slice(0,8).map(x=>esc(x.city)+', строка '+x.row+": "+esc(x.reason)).join("; ")+'</p>';
+    root.innerHTML=html;
+    $("commitTripExcel").disabled=additions.length===0&&updates.length===0;
+    $("tripExcelMessage").className="message";
+    $("tripExcelMessage").textContent="Проверь суммы и города. Импорт начнётся только после нажатия кнопки подтверждения.";
+    pendingTripExcel={additions,updates,analysis};
+  }
+  $("previewTripExcel").onclick=async()=>{
+    const msg=$("tripExcelMessage");
+    try{pendingTripExcel=null;$("commitTripExcel").disabled=true;$("tripExcelPreview").innerHTML="";msg.className="message";msg.textContent="Читаю четыре вкладки Excel…";renderTripExcelPreview(await analyseTripExcel($("tripExcelFile").files[0]));}
+    catch(error){msg.className="message error";msg.textContent=error.message;$("tripExcelPreview").innerHTML="";$("commitTripExcel").disabled=true;}
+  };
+  $("commitTripExcel").onclick=()=>{
+    if(!pendingTripExcel)return;
+    const {additions,updates}=pendingTripExcel,updateMap=new Map(updates.map(x=>[x.record.sourceKey,x.record]));
+    if(updateMap.size)db.trips=db.trips.map(x=>updateMap.get(x.sourceKey)||x);
+    for(const item of additions)db.trips.push(item.record);
+    const added=additions.length,updated=updates.length;
+    save();pendingTripExcel=null;$("commitTripExcel").disabled=true;$("tripExcelPreview").innerHTML="";
+    $("tripExcelMessage").textContent="Готово: добавлено "+added+" рейсов, обновлено "+updated+". Доход по четырём городам пересчитан.";
+  };
+  $("tripExcelFile").addEventListener("change",()=>{pendingTripExcel=null;$("tripExcelPreview").innerHTML="";$("commitTripExcel").disabled=true;$("tripExcelMessage").textContent="Файл выбран. Нажмите «Проверить Excel»."});
   function headerIndex(h,patterns){for(let i=0;i<h.length;i++)if(patterns.some(p=>p.test(h[i])))return i;return -1;}
   function isFuelProduct(v){const s=normalizeCell(v);return s.startsWith("дт")||/дизел|diesel|gasoil|газойл/.test(s);}
   function findFuelSchema(rows){
