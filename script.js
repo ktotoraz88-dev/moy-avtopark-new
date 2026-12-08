@@ -140,6 +140,18 @@ function dedupeVehicleSnapshots(records){
   function vFines(v,type){return db.fines.filter(x=>x.vehicle===v&&(!type||x.type===type));}
   function vRepairs(v){return db.repairs.filter(x=>x.vehicle===v);}
   function vFinance(v,type){return db.finance.filter(x=>x.vehicle===v&&(!type||x.type===type));}
+  function driverSalaryForVehicle(v){
+    const byMonth=new Map(),ledgerByMonth=new Map();
+    for(const d of db.drivers.filter(x=>x.vehicle===v&&Number(x.amount)>0)){
+      const month=String(d.period||"").slice(0,7);if(!/^\\d{4}-\\d{2}$/.test(month))continue;
+      byMonth.set(month,(byMonth.get(month)||0)+Number(d.amount));
+    }
+    for(const x of vFinance(v).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат"))){
+      const month=String(x.date||"").slice(0,7);if(!month)continue;
+      ledgerByMonth.set(month,(ledgerByMonth.get(month)||0)+Number(x.amount||0));
+    }
+    return [...new Set([...byMonth.keys(),...ledgerByMonth.keys()])].reduce((sum,month)=>sum+Math.max(byMonth.get(month)||0,ledgerByMonth.get(month)||0),0);
+  }
   function sumFuel(v){return total(vFuel(v),x=>x.amount);}
   function sumFine(v,type){return total(vFines(v,type),x=>x.amount);}
   function sumRepair(v){return total(vRepairs(v),x=>x.amount);}
@@ -198,12 +210,13 @@ function dedupeVehicleSnapshots(records){
     const income=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount);
     const overhead=income*OVERHEAD_RATE;
     const financeExpenses=sumFin(v,"expense");
-    const driverSalaryTotal=total(vFinance(v).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount);
+    const ledgerSalaryTotal=total(vFinance(v).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount);
+    const driverSalaryTotal=driverSalaryForVehicle(v);
     const depreciation=depreciationForAll(v);
     const categories=[
       ["Топливо",sumFuel(v)],["Штрафы",sumFine(v,"fine")],["Комиссии",sumFine(v,"commission")],
       ["Ремонты",sumRepair(v)],["Лизинг",sumLeasing(v)],["Документы и прочее",sumVehicleCosts(v)],
-      ["Зарплата водителя",driverSalaryTotal],["Прочие финансовые расходы",financeExpenses-driverSalaryTotal],["Амортизация (оценка)",depreciation],["Накладные 15%",overhead]
+      ["Зарплата водителя",driverSalaryTotal],["Прочие финансовые расходы",financeExpenses-ledgerSalaryTotal],["Амортизация (оценка)",depreciation],["Накладные 15%",overhead]
     ];
     const expenseTotal=categories.reduce((a,x)=>a+x[1],0);
     const operations=[
@@ -215,7 +228,7 @@ function dedupeVehicleSnapshots(records){
       ...vFinance(v).map(x=>({...x,label:x.type==="income"?"Доход":"Расход",detail:[x.category,x.description].filter(Boolean).join(" · ")}))
     ].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     const opRows=operations.length?operations.slice(0,60).map(x=>'<div class="recent-item"><div><b>'+esc(x.label)+' · '+dateRu(x.date)+'</b><small>'+esc(x.detail||"—")+'</small></div><span class="amount">'+money(x.amount)+'</span></div>').join(""):'<p class="help">Операций по этой машине пока нет.</p>';
-    $("vehicleGrid").innerHTML=VEHICLES.map(n=>'<button class="vehicle-card '+(selectedVehicle===n?"selected":"")+'" data-vehicle="'+n+'"><div class="truck-icon">🚛</div><strong>'+n+'</strong><small>HOWO · Самосвал</small><div class="card-total">'+money(sumFuel(n)+sumFine(n)+sumRepair(n)+sumLeasing(n)+sumVehicleCosts(n)+sumFin(n,"expense")+depreciationForAll(n)+((sumFin(n,"income")+total(db.trips.filter(x=>x.vehicle===n),x=>x.amount))*OVERHEAD_RATE))+'</div><small>Учтённые расходы</small></button>').join("");
+    $("vehicleGrid").innerHTML=VEHICLES.map(n=>'<button class="vehicle-card '+(selectedVehicle===n?"selected":"")+'" data-vehicle="'+n+'"><div class="truck-icon">🚛</div><strong>'+n+'</strong><small>HOWO · Самосвал</small><div class="card-total">'+money(sumFuel(n)+sumFine(n)+sumRepair(n)+sumLeasing(n)+sumVehicleCosts(n)+sumFin(n,"expense")+(driverSalaryForVehicle(n)-total(vFinance(n).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount))+depreciationForAll(n)+((sumFin(n,"income")+total(db.trips.filter(x=>x.vehicle===n),x=>x.amount))*OVERHEAD_RATE))+'</div><small>Учтённые расходы</small></button>').join("");
     $("vehicleDetail").innerHTML='<div class="vehicle-detail-head"><div><div class="eyebrow">КАРТОЧКА МАШИНЫ</div><h3>'+v+' · '+esc(vehicle.brand||"HOWO")+'</h3></div><span class="pill">Выбрана</span></div><div class="detail-metrics">'+
       categories.map(x=>'<div class="detail-metric"><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join("")+
       '<div class="detail-metric"><small>Всего расходов</small><b>'+money(expenseTotal)+'</b></div><div class="detail-metric"><small>Доходы</small><b>'+money(income)+'</b></div><div class="detail-metric"><small>Результат</small><b>'+money(income-expenseTotal)+'</b></div>'+
