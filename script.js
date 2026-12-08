@@ -238,6 +238,8 @@ function dedupeVehicleSnapshots(records){
     const tripDriver=$("tripDriver"),selectedTripDriver=tripDriver?.value||"";if(tripDriver){const names=[...new Set(db.drivers.map(d=>String(d.name||"").trim()).filter(Boolean))];tripDriver.innerHTML='<option value="">Не выбран</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("");if(names.includes(selectedTripDriver))tripDriver.value=selectedTripDriver;}
     $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr data-trip-row="${esc(x.id)}"><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.driver||"—")}</td><td>${esc(x.from||"—")}</td><td>${qty(Number(x.mileage)||0)}</td><td>${money(x.amount)}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
     $("tripStats").innerHTML=[cardStat("Всего рейсов",db.trips.length,"Все внесённые поездки","⇄"),cardStat("КМ за все рейсы",qty(total(db.trips,x=>x.mileage))+" км","Общий пробег по внесённым рейсам","↗"),cardStat("Общий доход от рейсов",money(total(db.trips,x=>x.amount)),"Сумма оплаты за все внесённые рейсы","₽")].join("");
+    const cityNames=["Альметьевск","Заинск","Бугульма","Азнакаево"];
+    $("tripCityStats").innerHTML=cityNames.map(city=>cardStat(city,money(total(db.trips.filter(x=>x.city===city),x=>x.amount)),db.trips.filter(x=>x.city===city).length+" рейсов из Excel","▦")).join("");
   }
   function currentMonth(){return new Date().toISOString().slice(0,7);}
   function monthFuelLiters(vehicle,month){return total(vFuel(vehicle).filter(x=>String(x.date||"").slice(0,7)===month),x=>x.quantity);}
