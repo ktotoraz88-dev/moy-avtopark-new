@@ -52,12 +52,12 @@
           <p>Можно удалить только топливо, только штрафы, только комиссии или все записи машины вместе — за месяц, день или всё время.</p>
           <div class="form-grid">
             <label>Машина<select id="bulkDeleteVehicle"></select></label>
-            <label>Что удалить<select id="bulkDeleteScope"><option value="fuel">Только топливо</option><option value="fine">Только штрафы</option><option value="commission">Только комиссии</option><option value="all" selected>Всё вместе — все записи машины</option></select></label>
+            <label>Что удалить<select id="bulkDeleteScope"><option value="fuel">Только топливо</option><option value="fine">Только штрафы</option><option value="commission">Только комиссии</option><option value="income">Только доходы (рейсы и поступления)</option><option value="all" selected>Всё вместе — все записи машины</option></select></label>
             <label>Период<select id="bulkDeletePeriod"><option value="month">За месяц</option><option value="day">За день</option><option value="all">За всё время</option></select></label>
             <label id="bulkDeleteMonthWrap">Месяц<input type="month" id="bulkDeleteMonth"></label>
             <label id="bulkDeleteDayWrap" hidden>День<input type="date" id="bulkDeleteDay"></label>
           </div>
-          <div class="help">При выборе «Всё вместе» удалятся топливо, штрафы, комиссии, финансы, ремонты, рейсы, лизинг, страховки и другие расходы по машине. План ТО, ставка амортизации и карточка водителя останутся без изменений.</div>
+          <div class="help">«Только доходы» удалит доходы из рейсов и финансовые поступления, не затрагивая расходы. «Всё вместе» удалит все операции машины: топливо, штрафы, комиссии, финансы, ремонты, рейсы, лизинг, страховки и другие расходы. План ТО, ставка амортизации и карточка водителя останутся без изменений.</div>
           <button class="btn btn-danger" id="bulkDeleteRecords">Удалить записи за период</button>
           <div id="bulkDeleteMessage" class="message" aria-live="polite"></div>
         </div>

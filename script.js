@@ -510,10 +510,11 @@ function dedupeVehicleSnapshots(records){
     const dateValue=period==="month"?$("bulkDeleteMonth").value:period==="day"?$("bulkDeleteDay").value:"";
     if(period!=="all"&&!dateValue){toast(period==="month"?"Выберите месяц.":"Выберите день.");return;}
     const allKinds=["fuel","fines","finance","repairs","trips","leasing","vehicleCosts"];
-    const kinds=scope==="fuel"?["fuel"]:scope==="fine"||scope==="commission"?["fines"]:allKinds;
+    const kinds=scope==="fuel"?["fuel"]:scope==="fine"||scope==="commission"?["fines"]:scope==="income"?["finance","trips"]:allKinds;
     const matches=(kind,x)=>bulkDeleteMatches(x,vehicle,period,dateValue)&&
       (scope!=="fine"||kind!=="fines"||x.type==="fine")&&
-      (scope!=="commission"||kind!=="fines"||x.type==="commission");
+      (scope!=="commission"||kind!=="fines"||x.type==="commission")&&
+      (scope!=="income"||(kind==="trips"||(kind==="finance"&&x.type==="income")));
     const counts={fuel:0,fine:0,commission:0,finance:0,repairs:0,trips:0,leasing:0,vehicleCosts:0};
     for(const kind of kinds){
       for(const x of db[kind]){
@@ -525,8 +526,8 @@ function dedupeVehicleSnapshots(records){
     const totalCount=Object.values(counts).reduce((sum,n)=>sum+n,0);
     if(!totalCount){$("bulkDeleteMessage").textContent="За выбранный период записей для этой машины в выбранной категории нет.";return;}
     const periodLabel=period==="all"?"за всё время":period==="month"?"за "+dateValue:"за "+dateRu(dateValue);
-    const labels={fuel:"Топливо",fine:"Штрафы",commission:"Комиссии",finance:"Финансы",repairs:"Ремонты",trips:"Рейсы",leasing:"Лизинг",vehicleCosts:"Страховка, тахограф и прочие расходы"};
-    const activeKeys=scope==="all"?Object.keys(counts):scope==="fuel"?["fuel"]:scope==="fine"?["fine"]:["commission"];
+    const labels={fuel:"Топливо",fine:"Штрафы",commission:"Комиссии",finance:scope==="income"?"Финансовые поступления":"Финансы",repairs:"Ремонты",trips:"Рейсы",leasing:"Лизинг",vehicleCosts:"Страховка, тахограф и прочие расходы"};
+    const activeKeys=scope==="all"?Object.keys(counts):scope==="fuel"?["fuel"]:scope==="fine"?["fine"]:scope==="commission"?["commission"]:["trips","finance"];
     const breakdown=activeKeys.map(key=>labels[key]+": "+counts[key]).join("\n");
     if(!window.confirm("Удалить "+totalCount+" записей машины "+vehicle+" "+periodLabel+"?\n\n"+breakdown+"\n\nПосле синхронизации отменить удаление будет нельзя."))return;
     for(const kind of kinds)db[kind]=db[kind].filter(x=>!matches(kind,x));
