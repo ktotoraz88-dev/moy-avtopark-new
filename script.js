@@ -146,7 +146,8 @@ function dedupeVehicleSnapshots(records){
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
   function sumVehicleCosts(v){return total(db.vehicleCosts.filter(x=>x.vehicle===v),x=>x.amount);}
   function depreciationRate(v){return Math.max(0,Number(db.depreciationRates?.[v])||0);}
-  function tripMileageForMonth(v,month){return total(db.trips.filter(x=>x.vehicle===v&&String(x.date||"").slice(0,7)===month),x=>Math.max(0,Number(x.mileage)||0));}\n  function depreciationForMonth(v,month){return tripMileageForMonth(v,month)*depreciationRate(v);}
+  function tripMileageForMonth(v,month){return total(db.trips.filter(x=>x.vehicle===v&&String(x.date||"").slice(0,7)===month),x=>Math.max(0,Number(x.mileage)||0));}
+  function depreciationForMonth(v,month){return tripMileageForMonth(v,month)*depreciationRate(v);}
   function depreciationForAll(v){return total(db.trips.filter(x=>x.vehicle===v),x=>Math.max(0,Number(x.mileage)||0))*depreciationRate(v);}
   function totalDepreciationForMonth(month){return total(VEHICLES,v=>depreciationForMonth(v,month));}
   function totalDepreciationAll(){return total(VEHICLES,v=>depreciationForAll(v));}
