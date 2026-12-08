@@ -658,7 +658,7 @@ function dedupeVehicleSnapshots(records){
         if(!(tonnes>0)||!(distance>0)||!(gross>0))continue;
         if(!vehicle){issues.push({city,row:i+1,reason:"Не удалось сопоставить госномер: "+(plateRaw||"пусто")});continue;}
         if(!rowDate){issues.push({city,row:i+1,reason:"Не указана дата и её нельзя взять из предыдущей строки"});continue;}
-        const orderNo=String(row[1]||row[13]||"").trim();
+        const orderCell=String(row[1]??"").trim(),ttnCell=String(row[13]??"").trim();const orderNo=orderCell||(ttnCell&&ttnCell!=="0"?ttnCell:"");
         const sourceKey=city+"|"+reportTitle+"|"+(orderNo?"order:"+orderNo:"row:"+(i+1));
         const loading=String(row[11]||"").trim(),unloading=String(row[12]||"").trim();
         const driver=String(row[23]||"").trim();
