@@ -374,7 +374,8 @@ function dedupeVehicleSnapshots(records){
     if(stats)stats.innerHTML=[
       cardStat("Доходы",money(income),"За выбранный период","↗"),
       cardStat("Расходы",money(expenses),"За выбранный период","₽"),
-      cardStat("Финансовый результат",money(income-expenses),"Доходы минус расходы","✓"),
+      cardStat("Результат с лизингом",money(income-expenses),"Все расходы, включая лизинговые платежи","✓"),
+      cardStat("Результат без лизинга",money(income-(expenses-lease)),"Расходы без лизинговых платежей","↗"),
       cardStat("Топливо",money(fuelCost),qty(total(fuel,x=>x.quantity))+" л","⛽")
     ].join("");
     body.innerHTML=VEHICLES.map(v=>{
@@ -411,8 +412,8 @@ function dedupeVehicleSnapshots(records){
   }
   function renderMonthlyReport(){
     const month=$("monthlyReportMonth")?.value||currentMonth(),r=reportPeriod(month),el=$("monthlyReportStats");if(!el)return;
-    const profit=r.income-r.expense,fmt=money;
-    el.innerHTML='<div class="monthly-kpis"><div class="monthly-kpi income"><span>ОБЩИЙ ДОХОД</span><strong>'+fmt(r.income)+'</strong><small>Поступления и оплаченные рейсы</small></div><div class="monthly-kpi expense"><span>ОБЩИЙ РАСХОД</span><strong>'+fmt(r.expense)+'</strong><small>Документы и расчётная амортизация включены</small></div><div class="monthly-kpi profit"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</span><strong>'+fmt(profit)+'</strong><small>'+(profit>=0?'Положительный итог месяца':'Расходы выше доходов')+'</small></div></div>';
+    const profit=r.income-r.expense,leaseTotal=total(r.leasing,x=>x.amount),profitWithoutLease=profit+leaseTotal,fmt=money;
+    el.innerHTML='<div class="monthly-kpis"><div class="monthly-kpi income"><span>ОБЩИЙ ДОХОД</span><strong>'+fmt(r.income)+'</strong><small>Поступления и оплаченные рейсы</small></div><div class="monthly-kpi expense"><span>ОБЩИЙ РАСХОД</span><strong>'+fmt(r.expense)+'</strong><small>Документы и расчётная амортизация включены</small></div><div class="monthly-kpi profit"><span>РЕЗУЛЬТАТ С ЛИЗИНГОМ</span><strong>'+fmt(profit)+'</strong><small>'+(profit>=0?'Положительный итог месяца':'Расходы выше доходов')+'</small></div><div class="monthly-kpi profit"><span>РЕЗУЛЬТАТ БЕЗ ЛИЗИНГА</span><strong>'+fmt(profitWithoutLease)+'</strong><small>Лизинговые платежи исключены</small></div></div>';
     const cats=[{name:"Топливо",v:total(r.fuel,x=>x.amount)},{name:"Штрафы и комиссии",v:total(r.fines,x=>x.amount)},{name:"Ремонт",v:total(r.repairs,x=>x.amount)},{name:"Лизинг",v:total(r.leasing,x=>x.amount)},{name:"Страховка, тахограф и документы",v:total(r.vehicleCosts,x=>x.amount)},{name:"Амортизация (оценка)",v:r.depreciation},{name:"Накладные расходы 15%",v:r.overhead},{name:"Прочие расходы",v:total(r.finance.filter(x=>x.type==="expense"),x=>x.amount)}].filter(x=>x.v>0);
     const chart=$("monthlyExpenseChart");if(chart){const max=Math.max(1,...cats.map(x=>x.v));chart.innerHTML=cats.length?cats.map(x=>'<div class="expense-row"><div class="expense-label"><span>'+x.name+'</span><b>'+fmt(x.v)+'</b></div><div class="expense-track"><i style="width:'+Math.max(3,x.v/max*100)+'%"></i></div></div>').join(""):'<p class="monthly-empty">Расходов за выбранный месяц пока нет.</p>';}
     const body=$("monthlyVehicleRows");if(body)body.innerHTML=VEHICLES.map(n=>{
