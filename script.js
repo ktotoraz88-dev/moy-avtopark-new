@@ -111,7 +111,7 @@ function dedupeVehicleSnapshots(records){
         db=mergeFleetData(db,data.data);
         // Cloud fine ledger is authoritative on startup; don't resurrect stale
         // duplicate rows from an older localStorage snapshot.
-        for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines");
+        for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines",key==="trips");
         db.fines=dedupeFineRecords(data.data.fines);
         db.vehicles=dedupeVehicleSnapshots(db.vehicles);
         migrateVehicleNames(db);
