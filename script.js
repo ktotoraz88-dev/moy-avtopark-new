@@ -146,8 +146,8 @@ function dedupeVehicleSnapshots(records){
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
   function sumVehicleCosts(v){return total(db.vehicleCosts.filter(x=>x.vehicle===v),x=>x.amount);}
   function depreciationRate(v){return Math.max(0,Number(db.depreciationRates?.[v])||0);}
-  function depreciationForMonth(v,month){return Math.max(0,Number(db.monthlyMileage?.[month]?.[v])||0)*depreciationRate(v);}
-  function depreciationForAll(v){let km=0;for(const entry of Object.values(db.monthlyMileage||{}))if(entry&&typeof entry==="object")km+=Math.max(0,Number(entry[v])||0);return km*depreciationRate(v);}
+  function tripMileageForMonth(v,month){return total(db.trips.filter(x=>x.vehicle===v&&String(x.date||"").slice(0,7)===month),x=>Math.max(0,Number(x.mileage)||0));}\n  function depreciationForMonth(v,month){return tripMileageForMonth(v,month)*depreciationRate(v);}
+  function depreciationForAll(v){return total(db.trips.filter(x=>x.vehicle===v),x=>Math.max(0,Number(x.mileage)||0))*depreciationRate(v);}
   function totalDepreciationForMonth(month){return total(VEHICLES,v=>depreciationForMonth(v,month));}
   function totalDepreciationAll(){return total(VEHICLES,v=>depreciationForAll(v));}
   function vehicleCostsForMonth(month){return db.vehicleCosts.filter(x=>String(x.date||"").slice(0,7)===month);}
@@ -432,7 +432,7 @@ function dedupeVehicleSnapshots(records){
     for(const x of r.repairs)rows.push(["Ремонт",x.vehicle,x.title,"",x.amount]);
     for(const x of r.vehicleCosts)rows.push([x.category,x.vehicle,x.description,x.validUntil||"",x.amount]);
     for(const x of r.leasing)rows.push(["Лизинг",x.vehicle,x.description,"",x.amount]);
-    for(const v of VEHICLES){const km=Math.max(0,Number(db.monthlyMileage?.[month]?.[v])||0),amount=depreciationForMonth(v,month);if(amount>0)rows.push(["Амортизация (оценка)",v,qty(km)+" км × "+money(depreciationRate(v))+"/км",km,amount]);}
+    for(const v of VEHICLES){const km=tripMileageForMonth(v,month),amount=depreciationForMonth(v,month);if(amount>0)rows.push(["Амортизация (оценка)",v,qty(km)+" км × "+money(depreciationRate(v))+"/км",km,amount]);}
     rows.push(["Накладные расходы 15%","Все машины","15% от доходов","",r.overhead]);downloadCSV("otchet-"+month+".csv",rows);
   }
   function exportDailyReport(){
