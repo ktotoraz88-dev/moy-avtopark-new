@@ -50,11 +50,15 @@
     for(const k of Object.keys(x).filter(k=>k!=="id").sort())out[k]=x[k];
     return JSON.stringify(out);
   }
-  function dedupeRecords(records,semanticFineDedup=false){
+  function dedupeRecords(records,semanticFineDedup=false,preserveDistinctIds=false){
     const out=[],seen=new Set();
     for(const x of Array.isArray(records)?records:[]){
-      const k=semanticFineDedup&&x&&typeof x.amount!=="undefined"&&x.type
-        ? "fine:"+fineFingerprint(x) : "record:"+canonicalRecord(x);
+      // Trips are separate work entries even when all visible fields match.
+      // Deduplicate only the same trip ID during local/cloud merging.
+      const k=preserveDistinctIds
+        ? (x&&x.id!=null?"trip-id:"+String(x.id):"trip-without-id:"+out.length)
+        : (semanticFineDedup&&x&&typeof x.amount!=="undefined"&&x.type
+          ? "fine:"+fineFingerprint(x) : "record:"+canonicalRecord(x));
       if(!seen.has(k)){seen.add(k);out.push(x);}
     }
     return out;
@@ -68,12 +72,12 @@ function dedupeVehicleSnapshots(records){
     }
     return [...byNumber.values(),...withoutNumber];
   }
-    function mergeRecords(local,remote,semanticFineDedup=false){
-    return dedupeRecords([...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])],semanticFineDedup);
+    function mergeRecords(local,remote,semanticFineDedup=false,preserveDistinctIds=false){
+    return dedupeRecords([...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])],semanticFineDedup,preserveDistinctIds);
   }
   function mergeFleetData(local,remote){
     const a=local&&typeof local==="object"?local:{},b=remote&&typeof remote==="object"?remote:{},out={...b,...a};
-    for(const key of DATA_ARRAYS)out[key]=mergeRecords(a[key],b[key],key==="fines");
+    for(const key of DATA_ARRAYS)out[key]=mergeRecords(a[key],b[key],key==="fines",key==="trips");
     for(const key of ["fuelNorms","monthlyMileage","depreciationRates"])out[key]={...(b[key]&&typeof b[key]==="object"?b[key]:{}),...(a[key]&&typeof a[key]==="object"?a[key]:{})};
     return out;
   }
@@ -85,7 +89,7 @@ function dedupeVehicleSnapshots(records){
     if(!cloudReady||cloudBusy||!cloud)return;
     cloudBusy=true;
     try{
-      for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines");
+      for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines",key==="trips");
       db.fines=dedupeFineRecords(db.fines);
       db.vehicles=dedupeVehicleSnapshots(db.vehicles);
       localStorage.setItem(KEY,JSON.stringify(db));
