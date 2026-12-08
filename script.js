@@ -51,7 +51,7 @@
     return JSON.stringify(out);
   }
   function fuelFingerprint(x){
-    const norm=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/\\s+/g," ").trim();
+    const norm=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
     const num=(v,digits)=>{const n=Number(v);return Number.isFinite(n)?Number(n.toFixed(digits)):0;};
     return JSON.stringify([
       norm(x.vehicle),String(x.date||"").slice(0,10),norm(x.type||"fuel"),
