@@ -50,15 +50,25 @@
     for(const k of Object.keys(x).filter(k=>k!=="id").sort())out[k]=x[k];
     return JSON.stringify(out);
   }
+  function fuelFingerprint(x){
+    const norm=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/\\s+/g," ").trim();
+    const num=(v,digits)=>{const n=Number(v);return Number.isFinite(n)?Number(n.toFixed(digits)):0;};
+    return JSON.stringify([
+      norm(x.vehicle),String(x.date||"").slice(0,10),norm(x.type||"fuel"),
+      num(x.quantity,3),num(x.amount,2),norm(x.product||""),norm(x.description||x.station||"")
+    ]);
+  }
   function dedupeRecords(records,semanticFineDedup=false,preserveDistinctIds=false){
     const out=[],seen=new Set();
     for(const x of Array.isArray(records)?records:[]){
       // Trips are separate work entries even when all visible fields match.
-      // Deduplicate only the same trip ID during local/cloud merging.
+      // Fuel rows, unlike trips, represent a single refill and must not be
+      // counted twice when local and cloud copies differ only in formatting.
       const k=preserveDistinctIds
         ? (x&&x.id!=null?"trip-id:"+String(x.id):"trip-without-id:"+out.length)
-        : (semanticFineDedup&&x&&typeof x.amount!=="undefined"&&x.type
-          ? "fine:"+fineFingerprint(x) : "record:"+canonicalRecord(x));
+        : (x&&x.type==="fuel"?"fuel:"+fuelFingerprint(x)
+          : semanticFineDedup&&x&&typeof x.amount!=="undefined"&&x.type
+            ? "fine:"+fineFingerprint(x) : "record:"+canonicalRecord(x));
       if(!seen.has(k)){seen.add(k);out.push(x);}
     }
     return out;
@@ -972,7 +982,10 @@ function dedupeVehicleSnapshots(records){
     root.innerHTML=out;button.disabled=records.length===0&&removals.length===0;message.className="message";message.textContent=removals.length?"После подтверждения будут добавлены новые строки и удалены только лишние совпадающие копии из этого отчёта.":"Сверьте суммы и строки. Запись произойдёт только после отдельного подтверждения.";
     if(isFuel)pendingFuelImport={records};else pendingFineImport={records,removals};
   }
-    function duplicate(list,x){return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));}
+    function duplicate(list,x){
+    if(x&&x.type==="fuel")return list.some(y=>y&&y.type==="fuel"&&fuelFingerprint(y)===fuelFingerprint(x));
+    return list.some(y=>y.vehicle===x.vehicle&&y.date===x.date&&y.amount===x.amount&&y.type===x.type&&(y.quantity||0)===(x.quantity||0)&&(y.product||"")===(x.product||"")&&(y.description||"")===(x.description||""));
+  }
   $("importFuel").onclick=async()=>{
     const msg=$("fuelImportMessage");
     try{pendingFuelImport=null;$("commitFuelImport").disabled=true;$("fuelImportPreview").innerHTML="";msg.className="message";msg.textContent="Проверяю файл. Данные не сохраняются…";renderImportPreview("fuel",analyseFuelRows(await readRows($("fuelFile").files[0])));}
