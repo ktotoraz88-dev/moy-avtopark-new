@@ -230,7 +230,8 @@ function dedupeVehicleSnapshots(records){
     $("driverNameList").innerHTML=[...new Set(db.drivers.map(x=>String(x.name||"").trim()).filter(Boolean))].map(n=>'<option value="'+esc(n)+'"></option>').join("");
     $("driverTable").innerHTML=db.drivers.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.vehicle)+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.period||"—")+'</td><td>'+(Number(x.amount)>0?money(x.amount):"—")+'</td><td>'+esc(x.status)+'</td><td><button class="text-btn" data-delete-driver="'+i+'">Удалить</button></td></tr>').join("")||'<tr><td colspan="7">Водители ещё не добавлены</td></tr>';
     $("maintenanceTable").innerHTML=db.maintenancePlans.map((p,i)=>{const mileage=Number(db.vehicles.find(v=>v.number===p.vehicle)?.mileage)||0,due=Number(p.lastKm)+Number(p.intervalKm),left=due-mileage,state=mileage<=0?"Нет пробега":left<=0?"Просрочено":left<=500?"Скоро":"В норме";return '<tr><td>'+esc(p.vehicle)+'</td><td>'+esc(p.title)+'</td><td>'+qty(due)+'</td><td>'+ (mileage>0?qty(left):"—")+'</td><td>'+state+'</td><td><button class="text-btn" data-delete-maintenance="'+i+'">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="6">График ТО ещё не задан</td></tr>';
-    $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.from||"—")}</td><td>${esc(x.to||"—")}</td><td>${x.mileage?qty(x.mileage):"—"}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="6">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
+    const tripDriver=$("tripDriver"),selectedTripDriver=tripDriver?.value||"";if(tripDriver){const names=[...new Set(db.drivers.map(d=>String(d.name||"").trim()).filter(Boolean))];tripDriver.innerHTML='<option value="">Не выбран</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("");if(names.includes(selectedTripDriver))tripDriver.value=selectedTripDriver;}
+    $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.driver||"—")}</td><td>${esc(x.from||"—")}</td><td>${esc(x.to||"—")}</td><td>${x.mileage?qty(x.mileage):"—"}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
     $("tripStats").innerHTML=[cardStat("Всего рейсов",db.trips.length,"Все внесённые поездки","⇄"),cardStat("Пробег по рейсам",qty(total(db.trips,x=>x.mileage))+" км","Сумма указанного пробега","↗"),cardStat("Оплата за рейсы",money(total(db.trips,x=>x.amount)),"Сумма указанной оплаты","₽")].join("");
   }
   function currentMonth(){return new Date().toISOString().slice(0,7);}
@@ -526,7 +527,7 @@ function dedupeVehicleSnapshots(records){
 
   $("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");
   $("addTrip").onclick=()=>{
-    const trip={id:crypto.randomUUID(),date:$("tripDate").value||todayISO(),vehicle:$("tripVehicle").value,from:$("tripFrom").value.trim(),to:$("tripTo").value.trim(),mileage:Number($("tripMileage").value||0)};
+    const trip={id:crypto.randomUUID(),date:$("tripDate").value||todayISO(),vehicle:$("tripVehicle").value,driver:$("tripDriver").value,from:$("tripFrom").value.trim(),to:$("tripTo").value.trim(),mileage:Number($("tripMileage").value||0)};
     if(!trip.vehicle||(!trip.from&&!trip.to)){$("tripMessage").textContent="Укажите пункт отправления или назначения.";return;}
     if(trip.mileage<0||!Number.isFinite(trip.mileage)){$("tripMessage").textContent="Проверьте пробег рейса.";return;}
     db.trips.push(trip);save();
@@ -860,7 +861,7 @@ function dedupeVehicleSnapshots(records){
     else if(type==="fines")rows=[["Дата","Машина","Тип","Сумма","Описание"],...db.fines.map(x=>[x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.amount,x.description])];
     else if(type==="finance")rows=[["Дата","Машина","Тип","Категория","Сумма","Комментарий"],...db.finance.map(x=>[x.date,x.vehicle,x.type,x.category,x.amount,x.description])];
     else if(type==="repairs")rows=[["Дата","Машина","Работы","Стоимость","Комментарий"],...db.repairs.map(x=>[x.date,x.vehicle,x.title,x.amount,x.description])];
-    else if(type==="trips")rows=[["Дата","Машина","Водитель","Груз","Откуда","Куда","Пробег, км","Оплата, ₽","Комментарий"],...db.trips.map(x=>[x.date,x.vehicle,x.driver,x.cargo,x.from,x.to,x.mileage,x.amount,x.note])];
+    else if(type==="trips")rows=[["Дата","Машина","Водитель","Откуда","Куда","Пробег, км"],...db.trips.map(x=>[x.date,x.vehicle,x.driver,x.from,x.to,x.mileage])];
     else if(type==="vehicleCosts")rows=[["Дата","Машина","Категория","Сумма, ₽","Действует до","Описание"],...db.vehicleCosts.map(x=>[x.date,x.vehicle,x.category,x.amount,x.validUntil,x.description])];
     downloadCSV(type+".csv",rows);
   }
