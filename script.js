@@ -51,6 +51,7 @@
     return JSON.stringify(out);
   }
   function fuelFingerprint(x){
+    if(x&&x.sourceKey)return JSON.stringify(["fuel-source",String(x.sourceKey)]);
     const norm=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
     const num=(v,digits)=>{const n=Number(v);return Number.isFinite(n)?Number(n.toFixed(digits)):0;};
     return JSON.stringify([
@@ -812,11 +813,57 @@ function dedupeVehicleSnapshots(records){
     const unitPrice=s.priceIndex>=0?parseNum(row[s.priceIndex]):amount/quantity,station=s.stationIndex>=0?String(row[s.stationIndex]??"").trim():"";
     return {record:{id:crypto.randomUUID(),vehicle:importVehicle(row,"fuelVehicle"),type:"fuel",date,product:String(row[s.productIndex]).trim(),quantity,unitPrice,amount:Math.round(amount*100)/100,station,description:station}};
   }
-  function analyseFuelRows(rows){
-    const schema=findFuelSchema(rows);if(!schema)throw new Error("Не определены столбцы топлива. Нужен стандартный ППР или заголовки «Дата», «Топливо», «Количество/литры», «Сумма». База не изменена.");
-    const records=[],issues=[];rows.forEach((row,i)=>{if(i===schema.headerIndex)return;const x=fuelRecord(row,schema);if(x.record)records.push({rowNumber:i+1,record:x.record});else if(x.reason!=="Не строка дизельного топлива"&&x.reason!=="Пустая строка")issues.push({rowNumber:i+1,reason:x.reason});});
-    if(!records.length)throw new Error("Подходящие заправки не найдены. Проверьте даты, продукт, литры и сумму. База не изменена.");
-    return {schema,records,issues};
+  async function analyseFuelRows(file){
+    if(!file)throw new Error("Сначала выберите Excel-файл транзакций по топливным картам.");
+    if(!window.XLSX)throw new Error("Не загрузилась библиотека Excel. Обновите страницу и попробуйте ещё раз.");
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+    const sheet=wb.Sheets[wb.SheetNames[0]];
+    if(!sheet)throw new Error("В файле не найден лист с транзакциями.");
+    const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:true});
+    const cardVehicles={
+      "3001416415":"Х033ТЕ716",
+      "3001729294":"М852ОХ716",
+      "3001729295":"М243ОТ716",
+      "3001729296":"М874ОХ716",
+      "3001729297":"М232ОТ716",
+      "3001729301":"М903ОХ716",
+      "3001729320":"Х561ТВ716"
+    };
+    const records=[],issues=[];
+    let activeCard="",headerFound=false;
+    for(let i=0;i<rows.length;i++){
+      const row=rows[i]||[],first=String(row[0]??"").trim();
+      const cardMatch=first.match(/карта\s*№\s*(\d+)/i);
+      if(cardMatch){activeCard=cardMatch[1];continue;}
+      if(/^(?:дата)$/i.test(String(row[0]??"").trim())&&/наименован/i.test(String(row[2]??""))){headerFound=true;continue;}
+      if(!activeCard||!cardVehicles[activeCard]||!row.some(v=>String(v??"").trim()))continue;
+      if(/итого|всего|общее количество/i.test(row.map(v=>String(v??"")).join(" ")))continue;
+      const date=parseDateCell(row[0]);
+      const product=String(row[2]??"").trim();
+      const quantity=parseNum(row[4]);
+      let amount=parseNum(row[14]);
+      if(!(amount>0)){
+        const gross=parseNum(row[8]),discount=parseNum(row[12]);
+        if(gross>0)amount=gross-Math.abs(discount);
+      }
+      if(!(quantity>0)&&!(amount>0))continue;
+      if(!date){issues.push({rowNumber:i+1,reason:"Не распознана дата транзакции"});continue;}
+      if(!(quantity>0)){issues.push({rowNumber:i+1,reason:"Не распознано количество топлива"});continue;}
+      if(!(amount>0)){issues.push({rowNumber:i+1,reason:"Не распознана сумма после скидки"});continue;}
+      if(!product){issues.push({rowNumber:i+1,reason:"Не указано наименование топлива"});continue;}
+      const vehicle=cardVehicles[activeCard];
+      const rawDate=String(row[0]??"").trim();
+      const sourceKey="ppr-card:"+activeCard+":"+i+":"+rawDate;
+      const unitPrice=parseNum(row[6])||amount/quantity;
+      const description="Топливная карта ППР №"+activeCard;
+      let hash=2166136261;for(let j=0;j<sourceKey.length;j++){hash^=sourceKey.charCodeAt(j);hash=Math.imul(hash,16777619);}
+      const id="fuel-card-"+(hash>>>0).toString(36);
+      records.push({rowNumber:i+1,record:{id,sourceKey,source:"ppr-card-transactions",vehicle,type:"fuel",date,product,quantity,unitPrice,amount:Math.round(amount*100)/100,station:"",description}});
+    }
+    if(!headerFound)throw new Error("Не найдена таблица транзакций ППР с колонками «Дата» и «Наименование». Проверьте исходный файл.");
+    if(!records.length)throw new Error("Не найдено ни одной подходящей заправки по семи картам. База не изменена.");
+    const totals={};for(const x of records){const v=x.record.vehicle;totals[v]??={count:0,litres:0,amount:0};totals[v].count++;totals[v].litres+=x.record.quantity;totals[v].amount+=x.record.amount;}
+    return {schema:{mode:"Транзакции ППР: привязка по номеру топливной карты"},records,issues,vehicleTotals:totals};
   }
   function classifyFineRow(row){const text=row.map(x=>normalizeCell(x)).join(" ");if(/итого|всего за период|общая сумма|итоговая сумма|сумма за период/.test(text))return "";if(/комисс|комиссия банка|банковская комис/.test(text))return "commission";if(/штраф|постановлен|административн/.test(text))return "fine";return "";}
   function findFineSchema(rows){
@@ -988,7 +1035,7 @@ function dedupeVehicleSnapshots(records){
   }
   $("importFuel").onclick=async()=>{
     const msg=$("fuelImportMessage");
-    try{pendingFuelImport=null;$("commitFuelImport").disabled=true;$("fuelImportPreview").innerHTML="";msg.className="message";msg.textContent="Проверяю файл. Данные не сохраняются…";renderImportPreview("fuel",analyseFuelRows(await readRows($("fuelFile").files[0])));}
+    try{pendingFuelImport=null;$("commitFuelImport").disabled=true;$("fuelImportPreview").innerHTML="";msg.className="message";msg.textContent="Проверяю файл. Данные не сохраняются…";renderImportPreview("fuel",analyseFuelRows($("fuelFile").files[0]));}
     catch(error){msg.className="message error";msg.textContent=error.message;$("fuelImportPreview").innerHTML="";$("commitFuelImport").disabled=true;}
   };
   $("commitFuelImport").onclick=()=>{
@@ -1055,10 +1102,9 @@ function dedupeVehicleSnapshots(records){
     })];
     downloadCSV("otchet-avtopark-"+r.from+"-"+r.to+".csv",rows);
   };
-  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(options);
+  ["fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(options);
   options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
-  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(id=>{const el=$(id);if(el)el.value=selectedVehicle;});
-  $("fuelVehicle").addEventListener("change",()=>{selectedVehicle=$("fuelVehicle").value;renderAll();});
+  ["fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(id=>{const el=$(id);if(el)el.value=selectedVehicle;});
   $("fineVehicle").addEventListener("change",()=>{selectedVehicle=$("fineVehicle").value;$("manualFineVehicle").value=selectedVehicle;renderAll();});
   $("leasingDate").value=todayISO();
   $("driverPeriod").value=currentMonth();
