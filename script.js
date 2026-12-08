@@ -143,7 +143,7 @@ function dedupeVehicleSnapshots(records){
   function driverSalaryForVehicle(v){
     const byMonth=new Map(),ledgerByMonth=new Map();
     for(const d of db.drivers.filter(x=>x.vehicle===v&&Number(x.amount)>0)){
-      const month=String(d.period||"").slice(0,7);if(!/^\\d{4}-\\d{2}$/.test(month))continue;
+      const month=String(d.period||"").slice(0,7);if(!/^\d{4}-\d{2}$/.test(month))continue;
       byMonth.set(month,(byMonth.get(month)||0)+Number(d.amount));
     }
     for(const x of vFinance(v).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат"))){
@@ -998,16 +998,3 @@ function dedupeVehicleSnapshots(records){
   $("leasingDate").value=todayISO();
   $("driverPeriod").value=currentMonth();
   $("vehicleCostDate").value=todayISO();
-  $("depreciationMonth").value=currentMonth();
-  ["manualFineDate","financeDate","repairDate","driverPayDate","unexpectedDate"].forEach(id=>{const el=$(id);if(el)el.value=todayISO();});
-  const reportPeriodSelect=$("reportPeriodSelect");if(reportPeriodSelect){reportPeriodSelect.addEventListener("change",renderReportRange);$("reportYear").value=new Date().getFullYear();$("reportMonth").value=currentMonth();$("reportDay").value=todayISO();$("reportFrom").value=currentMonth()+"-01";$("reportTo").value=todayISO();["reportYear","reportMonth","reportDay","reportFrom","reportTo"].forEach(id=>$(id).addEventListener("change",renderReportRange));}
-  const monthlyReportMonth=$("monthlyReportMonth");
-  if(monthlyReportMonth){monthlyReportMonth.value=currentMonth();monthlyReportMonth.addEventListener("change",renderMonthlyReport);}
-  const monthlyExportButton=$("exportMonthlyReport");if(monthlyExportButton)monthlyExportButton.onclick=exportMonthlyReport;
-  const dailyExportButton=$("exportDailyReport");if(dailyExportButton)dailyExportButton.onclick=exportDailyReport;
-  $("tripDate").value=todayISO();
-  $("today").textContent=new Date().toLocaleDateString("ru-RU",{day:"numeric",month:"long",year:"numeric"});
-  $("footerYear").textContent=new Date().getFullYear();
-  initCloud();
-  try{renderAll();}catch(e){setCloudStatus("Ошибка запуска интерфейса: "+e.message);console.error("Мой автопарк startup render error",e);}
-})();
