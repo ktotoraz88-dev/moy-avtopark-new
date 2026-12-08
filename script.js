@@ -120,9 +120,13 @@ function dedupeVehicleSnapshots(records){
       if(error)throw error;
       if(data?.data&&typeof data.data==="object"){
         db=mergeFleetData(db,data.data);
+        // The cloud fuel list is authoritative. Never union it with localStorage:
+        // a stale phone/browser snapshot would otherwise resurrect fuel rows
+        // that the user has already deleted on another device.
+        db.fuel=dedupeRecords(data.data.fuel,false,false,true);
         // Cloud fine ledger is authoritative on startup; don't resurrect stale
         // duplicate rows from an older localStorage snapshot.
-        for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines",key==="trips",key==="fuel");
+        for(const key of DATA_ARRAYS)if(key!=="fuel")db[key]=dedupeRecords(db[key],key==="fines",key==="trips",false);
         db.fines=dedupeFineRecords(data.data.fines);
         db.vehicles=dedupeVehicleSnapshots(db.vehicles);
         migrateVehicleNames(db);
