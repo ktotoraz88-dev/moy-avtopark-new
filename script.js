@@ -270,21 +270,18 @@ function dedupeVehicleSnapshots(records){
     if(costTable)costTable.innerHTML=db.vehicleCosts.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.category)}</td><td>${money(x.amount)}</td><td>${x.validUntil?dateRu(x.validUntil):"—"}</td><td>${esc(x.description||"—")}</td><td><button class="text-btn" data-delete-record="vehicleCosts" data-record-index="${db.vehicleCosts.indexOf(x)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Пока нет записей</td></tr>';
     const depreciationTable=$("depreciationTable");
     if(depreciationTable)depreciationTable.innerHTML=VEHICLES.map(v=>{
-      const rate=depreciationRate(v),km=Math.max(0,Number(db.monthlyMileage?.[month]?.[v])||0);
-      return `<tr><td><b>${v}</b></td><td><input class="compact-input" type="number" min="0" step="0.01" data-depreciation-rate="${v}" value="${rate||""}" placeholder="₽ за 1 км"></td><td><input class="compact-input" type="number" min="0" step="1" data-depreciation-km="${v}" value="${km||""}" placeholder="Пробег за месяц"></td><td>${money(rate*km)}</td><td><button class="btn btn-ghost btn-small" data-save-depreciation="${v}">Сохранить</button></td></tr>`;
+      const rate=depreciationRate(v),km=tripMileageForMonth(v,month);
+      return `<tr><td><b>${v}</b></td><td><input class="compact-input" type="number" min="0" step="0.01" data-depreciation-rate="${v}" value="${rate||""}" placeholder="₽ за 1 км"></td><td>${qty(km)} км (из рейсов)</td><td>${money(rate*km)}</td><td><button class="btn btn-ghost btn-small" data-save-depreciation="${v}">Сохранить ставку</button></td></tr>`;
     }).join("");
   }
   function saveDepreciation(vehicle){
     const month=$("depreciationMonth").value||currentMonth();
     const rateInput=document.querySelector(`[data-depreciation-rate="${vehicle}"]`);
-    const kmInput=document.querySelector(`[data-depreciation-km="${vehicle}"]`);
-    const rate=Number(rateInput?.value||0),km=Number(kmInput?.value||0);
-    if(!Number.isFinite(rate)||!Number.isFinite(km)||rate<0||km<0){toast("Ставка и пробег не могут быть отрицательными.");return;}
+    const rate=Number(rateInput?.value||0),km=tripMileageForMonth(vehicle,month);
+    if(!Number.isFinite(rate)||rate<0){toast("Ставка не может быть отрицательной.");return;}
     if(rate>0)db.depreciationRates[vehicle]=rate;else delete db.depreciationRates[vehicle];
-    if(!db.monthlyMileage[month])db.monthlyMileage[month]={};
-    if(km>0)db.monthlyMileage[month][vehicle]=km;else delete db.monthlyMileage[month][vehicle];
     save();
-    $("depreciationMessage").textContent=`Сохранено: ${vehicle}. Амортизация за ${month}: ${money(rate*km)}.`;
+    $("depreciationMessage").textContent=`Ставка сохранена: ${vehicle}. Пробег из рейсов за ${month}: ${qty(km)} км. Амортизация: ${money(rate*km)}.`;
   }
   function renderSummaries(){
     const selectedFuelVehicle=$("fuelVehicle")?.value||VEHICLES[0], selectedFineVehicle=$("fineVehicle")?.value||VEHICLES[0];
