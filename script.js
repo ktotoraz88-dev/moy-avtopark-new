@@ -59,7 +59,7 @@
       num(x.quantity,3),num(x.amount,2),norm(x.product||""),norm(x.description||x.station||"")
     ]);
   }
-  function dedupeRecords(records,semanticFineDedup=false,preserveDistinctIds=false){
+  function dedupeRecords(records,semanticFineDedup=false,preserveDistinctIds=false,isFuel=false){
     const out=[],seen=new Set();
     for(const x of Array.isArray(records)?records:[]){
       // Trips are separate work entries even when all visible fields match.
@@ -67,7 +67,7 @@
       // counted twice when local and cloud copies differ only in formatting.
       const k=preserveDistinctIds
         ? (x&&x.id!=null?"trip-id:"+String(x.id):"trip-without-id:"+out.length)
-        : (x&&x.type==="fuel"?"fuel:"+fuelFingerprint(x)
+        : ((isFuel||x&&x.type==="fuel")?"fuel:"+fuelFingerprint(x)
           : semanticFineDedup&&x&&typeof x.amount!=="undefined"&&x.type
             ? "fine:"+fineFingerprint(x) : "record:"+canonicalRecord(x));
       if(!seen.has(k)){seen.add(k);out.push(x);}
@@ -83,12 +83,12 @@ function dedupeVehicleSnapshots(records){
     }
     return [...byNumber.values(),...withoutNumber];
   }
-    function mergeRecords(local,remote,semanticFineDedup=false,preserveDistinctIds=false){
-    return dedupeRecords([...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])],semanticFineDedup,preserveDistinctIds);
+    function mergeRecords(local,remote,semanticFineDedup=false,preserveDistinctIds=false,isFuel=false){
+    return dedupeRecords([...(Array.isArray(remote)?remote:[]),...(Array.isArray(local)?local:[])],semanticFineDedup,preserveDistinctIds,isFuel);
   }
   function mergeFleetData(local,remote){
     const a=local&&typeof local==="object"?local:{},b=remote&&typeof remote==="object"?remote:{},out={...b,...a};
-    for(const key of DATA_ARRAYS)out[key]=mergeRecords(a[key],b[key],key==="fines",key==="trips");
+    for(const key of DATA_ARRAYS)out[key]=mergeRecords(a[key],b[key],key==="fines",key==="trips",key==="fuel");
     for(const key of ["fuelNorms","monthlyMileage","depreciationRates"])out[key]={...(b[key]&&typeof b[key]==="object"?b[key]:{}),...(a[key]&&typeof a[key]==="object"?a[key]:{})};
     return out;
   }
@@ -100,7 +100,7 @@ function dedupeVehicleSnapshots(records){
     if(!cloudReady||cloudBusy||!cloud)return;
     cloudBusy=true;
     try{
-      for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines",key==="trips");
+      for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines",key==="trips",key==="fuel");
       db.fines=dedupeFineRecords(db.fines);
       db.vehicles=dedupeVehicleSnapshots(db.vehicles);
       localStorage.setItem(KEY,JSON.stringify(db));
@@ -122,7 +122,7 @@ function dedupeVehicleSnapshots(records){
         db=mergeFleetData(db,data.data);
         // Cloud fine ledger is authoritative on startup; don't resurrect stale
         // duplicate rows from an older localStorage snapshot.
-        for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines",key==="trips");
+        for(const key of DATA_ARRAYS)db[key]=dedupeRecords(db[key],key==="fines",key==="trips",key==="fuel");
         db.fines=dedupeFineRecords(data.data.fines);
         db.vehicles=dedupeVehicleSnapshots(db.vehicles);
         migrateVehicleNames(db);
