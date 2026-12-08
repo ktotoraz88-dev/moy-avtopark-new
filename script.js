@@ -290,6 +290,11 @@ function dedupeVehicleSnapshots(records){
     const liters=total(vehicleFuel,x=>x.quantity),fuel=total(vehicleFuel,x=>x.amount);
     const fines=total(vehicleFineOnly,x=>x.amount),comm=total(vehicleCommissions,x=>x.amount);
     $("fuelStats").innerHTML=[cardStat("Топливо · весь автопарк",qty(liters)+" л","Суммарно по всем машинам","⛽"),cardStat("Сумма топлива",money(fuel),"Все машины · с учётом скидок","₽"),cardStat("Количество операций",vehicleFuel.length,"Все машины","▤")].join("");
+    const localDate=new Date(),today=localDate.getFullYear()+"-"+String(localDate.getMonth()+1).padStart(2,"0")+"-"+String(localDate.getDate()).padStart(2,"0");
+    const todayFuel=db.fuel.filter(x=>String(x.date||"").slice(0,10)===today);
+    const todayFuelTotal=total(todayFuel,x=>x.amount);
+    $("fuelTodayDate").textContent=localDate.toLocaleDateString("ru-RU");
+    $("fuelTodayStats").innerHTML=[cardStat("Всего за сегодня",money(todayFuelTotal),todayFuel.length+" записей по автопарку","₽"),...VEHICLES.map(v=>cardStat(v,money(total(todayFuel.filter(x=>x.vehicle===v),x=>x.amount)),todayFuel.filter(x=>x.vehicle===v).length+" заправок","⛽"))].join("");
     $("fineStats").innerHTML=[cardStat("Штрафы · "+selectedFineVehicle,money(fines),vehicleFineOnly.length+" записей по машине","!"),cardStat("Комиссии · "+selectedFineVehicle,money(comm),vehicleCommissions.length+" записей по машине","₽"),cardStat("Всего записей",vehicleFines.length,"Штрафы "+vehicleFineOnly.length+" · комиссии "+vehicleCommissions.length,"▤")].join("");
     const income=revenueTotal();
     const expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+overheadTotal()+total(db.leasing,x=>x.amount)+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
