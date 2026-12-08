@@ -55,3 +55,5 @@ body.desktop-layout .mobile-menu{display:none!important}
 body.desktop-layout .table-wrap{overflow-x:auto!important}
 
 .trip-inline-select{border:1px solid #dfe4ed;border-radius:7px;padding:8px;font:11px Inter,Arial;background:#fff;color:var(--ink)}.trip-km-control,.trip-hour-control{width:105px}.trip-km-control[hidden],.trip-hour-control[hidden]{display:none}
+
+.trip-quantity-control{display:flex;align-items:center;gap:6px;min-width:190px}.trip-quantity-control input{width:105px}.trip-quantity-control select{min-width:76px}
