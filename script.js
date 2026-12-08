@@ -998,3 +998,59 @@ function dedupeVehicleSnapshots(records){
     const f=added.filter(x=>x.type==="fine"),c=added.filter(x=>x.type==="commission"),rf=removals.filter(x=>x.type==="fine"),rc=removals.filter(x=>x.type==="commission");
     $("fineImportMessage").textContent="Добавлено штрафов: "+f.length+" на "+money(total(f,x=>x.amount))+". Комиссий: "+c.length+" на "+money(total(c,x=>x.amount))+". Удалено лишних копий: "+removals.length+" (штрафы: "+rf.length+", комиссии: "+rc.length+").";
   };
+  $("fuelFile").addEventListener("change",()=>{pendingFuelImport=null;$("fuelImportPreview").innerHTML="";$("commitFuelImport").disabled=true;$("fuelImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
+  $("fineFile").addEventListener("change",()=>{pendingFineImport=null;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;$("fineImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
+  $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value),vehicle=$("manualFineVehicle").value;if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:([$("manualFineCategory")?.value,$("manualFineDescription").value].filter(Boolean).join(" — "))});$("fineVehicle").value=vehicle;selectedVehicle=vehicle;save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена и показана для выбранной машины.");};
+  $("addVehicleCost").onclick=()=>{
+    const vehicle=$("vehicleCostVehicle").value,category=$("vehicleCostCategory").value,date=$("vehicleCostDate").value||todayISO();
+    const amount=parseNum($("vehicleCostAmount").value),validUntil=$("vehicleCostValidUntil").value,description=$("vehicleCostDescription").value.trim();
+    if(!vehicle||!category||amount<=0){toast("Выберите машину, категорию и укажите сумму больше нуля.");return;}
+    db.vehicleCosts.push({id:crypto.randomUUID(),vehicle,category,date,amount,validUntil,description});
+    save();$("vehicleCostAmount").value="";$("vehicleCostValidUntil").value="";$("vehicleCostDescription").value="";
+    $("vehicleCostMessage").textContent="Расход сохранён.";toast("Расход по машине добавлен.");
+  };
+  $("depreciationMonth").addEventListener("change",renderVehicleCostsPage);
+  $("depreciationTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-depreciation]");if(b)saveDepreciation(b.dataset.saveDepreciation);});
+  $("addLeasingPayment").onclick=()=>{const vehicle=$("leasingVehicle").value,date=$("leasingDate").value||todayISO(),amount=parseNum($("leasingAmount").value),description=$("leasingDescription").value.trim();if(amount<=0){toast("Укажите сумму лизингового платежа больше нуля.");return;}db.leasing.push({id:crypto.randomUUID(),vehicle,date,amount,description});save();$("leasingAmount").value="";$("leasingDescription").value="";$("leasingMessage").textContent="Лизинговый платёж сохранён.";toast("Лизинговый платёж добавлен.");};
+  $("addUnexpectedExpense").onclick=()=>{const category=$("unexpectedCategory").value.trim(),amount=parseNum($("unexpectedAmount").value);if(!category||amount<=0){toast("Укажите статью и сумму внезапного расхода.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:$("unexpectedVehicle").value,type:"expense",category:"Внезапный расход: "+category,amount,date:$("unexpectedDate").value||todayISO(),description:$("unexpectedDescription").value.trim()});save();$("unexpectedCategory").value="";$("unexpectedAmount").value="";$("unexpectedDescription").value="";toast("Внезапный расход добавлен в расходы.");};
+  $("addDriver").onclick=()=>{const name=$("driverName").value.trim();if(!name){toast("Введите или выберите ФИО водителя.");return;}const period=$("driverPeriod").value||currentMonth(),vehicleNumber=$("driverVehicle").value,amount=parseNum($("driverAmount").value),phone=$("driverPhone").value.trim(),status=$("driverStatus").value;if(amount<0){toast("Сумма выплаты не может быть отрицательной.");return;}db.drivers.push({id:crypto.randomUUID(),name,vehicle:vehicleNumber,phone,period,amount,status});if(amount>0)db.finance.push({id:crypto.randomUUID(),vehicle:vehicleNumber,type:"expense",category:"Зарплата водителя",amount,date:period+"-01",description:name+" — фактическая выплата за "+period});save();$("driverName").value="";$("driverPhone").value="";$("driverAmount").value="";toast("Водитель добавлен; фактическая выплата за "+period+": "+money(amount));};
+  $("addMaintenance").onclick=()=>{const title=$("maintenanceTitle").value.trim(),interval=parseNum($("maintenanceInterval").value),lastKm=parseNum($("maintenanceLastKm").value);if(!title||interval<=0){toast("Укажите работу и интервал ТО.");return;}const vehicle=$("maintenanceVehicle").value;db.maintenancePlans=db.maintenancePlans.filter(p=>!(p.vehicle===vehicle&&p.title.toLowerCase()===title.toLowerCase()));db.maintenancePlans.push({vehicle,title,intervalKm:interval,lastKm});save();$("maintenanceTitle").value="";$("maintenanceInterval").value="";$("maintenanceLastKm").value="";toast("График ТО сохранён.");};
+  $("addRepair").onclick=()=>{const title=$("repairTitle").value.trim(),amount=parseNum($("repairAmount").value);if(!title){toast("Укажите вид работ.");return;}db.repairs.push({vehicle:$("repairVehicle").value,date:$("repairDate").value||todayISO(),title,amount,description:$("repairDescription").value});save();$("repairTitle").value="";$("repairAmount").value="";$("repairDescription").value="";toast("Ремонт добавлен.");};
+  function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
+  function exportRows(type){
+    let rows=[];
+    if(type==="fuel")rows=[["Дата","Машина","Топливо","Литры","Цена за литр","Сумма","АЗС"],...db.fuel.map(x=>[x.date,x.vehicle,x.product,x.quantity,x.unitPrice,x.amount,x.station])];
+    else if(type==="fines")rows=[["Дата","Машина","Тип","Сумма","Описание"],...db.fines.map(x=>[x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.amount,x.description])];
+    else if(type==="finance")rows=[["Дата","Машина","Тип","Категория","Сумма","Комментарий"],...db.finance.map(x=>[x.date,x.vehicle,x.type,x.category,x.amount,x.description])];
+    else if(type==="repairs")rows=[["Дата","Машина","Работы","Стоимость","Комментарий"],...db.repairs.map(x=>[x.date,x.vehicle,x.title,x.amount,x.description])];
+    else if(type==="trips")rows=[["Дата","Машина","Водитель","Место проведения / пункт","Количество","Единица","Доход, ₽"],...db.trips.map(x=>{const unit=x.quantityUnit||(x.calculationType==="hours"?"hours":"km");return [x.date,x.vehicle,x.driver,x.from,unit==="hours"?x.hours:x.mileage,unit==="hours"?"Часы":"КМ",x.amount];})];
+    else if(type==="vehicleCosts")rows=[["Дата","Машина","Категория","Сумма, ₽","Действует до","Описание"],...db.vehicleCosts.map(x=>[x.date,x.vehicle,x.category,x.amount,x.validUntil,x.description])];
+    downloadCSV(type+".csv",rows);
+  }
+  document.querySelectorAll("[data-export]").forEach(b=>b.onclick=()=>exportRows(b.dataset.export));
+  $("exportLeasing").onclick=()=>{const rows=[["Дата","Машина","Сумма, ₽","Описание"],...db.leasing.map(x=>[x.date,x.vehicle,x.amount,x.description])];downloadCSV("leasing.csv",rows);};
+  $("exportAll").onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="moy-avtopark-backup.json";a.click();URL.revokeObjectURL(a.href);};
+  $("exportReport").onclick=()=>{
+    const r=reportRange(),pick=(a,v)=>a.filter(x=>(!v||x.vehicle===v)&&inReportRange(x,r));
+    const headers=["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Документы и прочее, ₽","Лизинг, ₽","Амортизация (оценка), ₽","Накладные, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"];
+    const rows=[headers,...VEHICLES.map(v=>{
+      const trips=pick(db.trips,v),fuel=pick(db.fuel,v),fines=pick(db.fines,v),fin=pick(db.finance,v),repairs=pick(db.repairs,v),leases=pick(db.leasing,v),costs=pick(db.vehicleCosts,v);
+      const income=total(fin.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount),overhead=income*OVERHEAD_RATE;
+      const fuelCost=total(fuel,x=>x.amount),fine=total(fines.filter(x=>x.type==="fine"),x=>x.amount),commission=total(fines.filter(x=>x.type==="commission"),x=>x.amount),repair=total(repairs,x=>x.amount),lease=total(leases,x=>x.amount),vehicleCosts=total(costs,x=>x.amount),depreciation=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
+      const expenses=total(fin.filter(x=>x.type==="expense"),x=>x.amount)+fuelCost+fine+commission+repair+vehicleCosts+lease+depreciation+overhead;
+      return [v,total(fuel,x=>x.quantity),fuelCost,fine,commission,repair,vehicleCosts,lease,depreciation,overhead,income,expenses,income-expenses];
+    })];
+    downloadCSV("otchet-avtopark-"+r.from+"-"+r.to+".csv",rows);
+  };
+  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(options);
+  options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
+  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(id=>{const el=$(id);if(el)el.value=selectedVehicle;});
+  $("fuelVehicle").addEventListener("change",()=>{selectedVehicle=$("fuelVehicle").value;renderAll();});
+  $("fineVehicle").addEventListener("change",()=>{selectedVehicle=$("fineVehicle").value;$("manualFineVehicle").value=selectedVehicle;renderAll();});
+  $("leasingDate").value=todayISO();
+  $("driverPeriod").value=currentMonth();
+  $("vehicleCostDate").value=todayISO();
+  // Render local data immediately; cloud loading happens in the background.
+  renderAll();
+  initCloud();
+})();
