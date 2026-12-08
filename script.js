@@ -249,10 +249,10 @@ function dedupeVehicleSnapshots(records){
     $("driverTable").innerHTML=db.drivers.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.vehicle)+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.period||"—")+'</td><td>'+(Number(x.amount)>0?money(x.amount):"—")+'</td><td>'+esc(x.status)+'</td><td><button class="text-btn" data-delete-driver="'+i+'">Удалить</button></td></tr>').join("")||'<tr><td colspan="7">Водители ещё не добавлены</td></tr>';
     $("maintenanceTable").innerHTML=db.maintenancePlans.map((p,i)=>{const mileage=Number(db.vehicles.find(v=>v.number===p.vehicle)?.mileage)||0,due=Number(p.lastKm)+Number(p.intervalKm),left=due-mileage,state=mileage<=0?"Нет пробега":left<=0?"Просрочено":left<=500?"Скоро":"В норме";return '<tr><td>'+esc(p.vehicle)+'</td><td>'+esc(p.title)+'</td><td>'+qty(due)+'</td><td>'+ (mileage>0?qty(left):"—")+'</td><td>'+state+'</td><td><button class="text-btn" data-delete-maintenance="'+i+'">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="6">График ТО ещё не задан</td></tr>';
     const tripDriver=$("tripDriver"),selectedTripDriver=tripDriver?.value||"";if(tripDriver){const names=[...new Set(db.drivers.map(d=>String(d.name||"").trim()).filter(Boolean))];tripDriver.innerHTML='<option value="">Не выбран</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("");if(names.includes(selectedTripDriver))tripDriver.value=selectedTripDriver;}
-    $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr data-trip-row="${esc(x.id)}"><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.driver||"—")}</td><td>${esc(x.from||"—")}</td><td>${qty(Number(x.mileage)||0)}</td><td>${money(x.amount)}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
+    $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr data-trip-row="${esc(x.id)}"><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.driver||"—")}</td><td>${esc(x.from||"—")}</td><td>${x.quantityUnit==="hours"?qty(Number(x.hours)||0)+" ч":qty(Number(x.mileage)||0)}</td><td>${money(x.amount)}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
     $("tripStats").innerHTML=[cardStat("Всего рейсов",db.trips.length,"Все внесённые поездки","⇄"),cardStat("КМ за все рейсы",qty(total(db.trips,x=>x.mileage))+" км","Общий пробег по внесённым рейсам","↗"),cardStat("Общий доход от рейсов",money(total(db.trips,x=>x.amount)),"Сумма оплаты за все внесённые рейсы","₽")].join("");
     const cityNames=["Альметьевск","Заинск","Бугульма","Азнакаево"];
-    $("tripCityStats").innerHTML=cityNames.map(city=>cardStat(city,money(total(db.trips.filter(x=>x.city===city),x=>x.amount)),db.trips.filter(x=>x.city===city).length+" рейсов из Excel","▦")).join("");
+    $("tripCityStats").innerHTML=cityNames.map(city=>cardStat(city,money(total(db.trips.filter(x=>x.city===city),x=>x.amount)),db.trips.filter(x=>x.city===city).length+" записей из Excel","▦")).join("");
   }
   function currentMonth(){return new Date().toISOString().slice(0,7);}
   function monthFuelLiters(vehicle,month){return total(vFuel(vehicle).filter(x=>String(x.date||"").slice(0,7)===month),x=>x.quantity);}
@@ -684,6 +684,62 @@ function dedupeVehicleSnapshots(records){
     if(!records.length)throw new Error("Не найдено ни одной строки с количеством, расстоянием и суммой. Проверьте, что загружен исходный реестр.");
     return {records,issues,cityTotals,sheets:expected.length};
   }
+
+  async function analyseHourlyExcel(file){
+    if(!file)throw new Error("Сначала выберите Excel-файл часового реестра.");
+    if(!window.XLSX)throw new Error("Не загрузилась библиотека Excel. Обновите страницу и попробуйте ещё раз.");
+    const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});
+    const expected=["Азнакаево","Альметьевск"];
+    const missing=expected.filter(name=>!wb.SheetNames.includes(name));
+    if(missing.length)throw new Error("В часовом реестре не найдены вкладки: "+missing.join(", ")+". База не изменена.");
+    const records=[],issues=[],cityTotals={},cityCounts={};
+    for(const city of expected){
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[city],{header:1,defval:"",raw:true});
+      const reportTitle=String(rows[1]?.[0]||rows[0]?.[0]||"").trim();
+      let lastDate="",lastPlate="";
+      for(let i=7;i<rows.length;i++){
+        const row=rows[i]||[],first=String(row[0]??"").trim();
+        if(/итого/i.test(first))continue;
+        const plateRaw=String(row[5]||lastPlate||"").trim();
+        if(plateRaw)lastPlate=plateRaw;
+        const plateKey=plateRaw.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"");
+        const vehicle=VEHICLES.find(v=>v.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"")===plateKey);
+        const rowDate=parseDateCell(row[3])||lastDate;if(rowDate)lastDate=rowDate;
+        const workHours=parseNum(row[14]),workRate=parseNum(row[15]),workAmount=parseNum(row[16]);
+        const waitingHours=parseNum(row[17]),waitingRate=parseNum(row[18]),waitingAmount=parseNum(row[19]),gpsHours=parseNum(row[20]);
+        let net=parseNum(row[21]),gross=parseNum(row[22]);
+        if(!(net>0))net=workAmount+waitingAmount;
+        if(!(gross>0)&&net>0)gross=net*1.22;
+        if(!(net>0)&&gross>0)net=gross/1.22;
+        const hours=gpsHours>0?gpsHours:workHours+waitingHours;
+        if(!(gross>0)||!(hours>0))continue;
+        if(!vehicle){issues.push({city,row:i+1,reason:"Не удалось сопоставить госномер: "+(plateRaw||"пусто")});continue;}
+        if(!rowDate){issues.push({city,row:i+1,reason:"Нет даты в строке и предыдущей записи"});continue;}
+        const driver=String(row[25]||"").trim(),loading=String(row[12]||"").trim(),unloading=String(row[13]||"").trim();
+        const sourceKey="hourly|"+city+"|"+reportTitle+"|"+(i+1)+"|"+plateKey;
+        const record={id:tripExcelId(sourceKey),sourceKey,source:"excel-hourly-register",quantityUnit:"hours",city,date:rowDate,vehicle,driver,from:[loading,unloading].filter(Boolean).join(" → ")||"—",mileage:0,hours,workHours,workRate,workAmount,waitingHours,waitingRate,waitingAmount,gpsHours,amount:Math.round(gross*100)/100,amountNet:Math.round(net*100)/100,objectCode:String(row[23]||""),shift:String(row[24]||""),orderNo:String(row[1]||"")};
+        records.push({rowNumber:i+1,record});cityTotals[city]=(cityTotals[city]||0)+gross;cityCounts[city]=(cityCounts[city]||0)+1;
+      }
+    }
+    if(!records.length)throw new Error("Не найдены строки с датой, машиной, часами и положительной стоимостью. Итоговые строки не импортируются. База не изменена.");
+    return {records,issues,cityTotals,cityCounts};
+  }
+  let pendingHourlyExcel=null;
+  function renderHourlyExcelPreview(analysis){
+    const existing=new Map(db.trips.filter(x=>x.sourceKey).map(x=>[x.sourceKey,x])),additions=[],updates=[];
+    for(const item of analysis.records){const old=existing.get(item.record.sourceKey);if(!old)additions.push(item);else if(["date","vehicle","driver","from","hours","workHours","workRate","workAmount","waitingHours","waitingRate","waitingAmount","gpsHours","amount","amountNet","objectCode","shift"].some(k=>String(old[k]??"")!==String(item.record[k]??"")))updates.push(item);}
+    let html='<div class="import-preview-summary"><b>Предпросмотр часового реестра. Данные пока не сохранены.</b><p>Распознано записей: '+analysis.records.length+'. Новых: '+additions.length+'. Обновятся: '+updates.length+'. Пропущено с замечаниями: '+analysis.issues.length+'.</p><p>Доход берётся из «Стоимость с НДС». Количество — часы по GPS (если нет, часы работы + ожидания). Итоговые строки и записи с нулевой стоимостью не импортируются.</p><p>'+Object.entries(analysis.cityTotals).map(([city,sum])=>esc(city)+': <b>'+money(sum)+'</b> ('+(analysis.cityCounts[city]||0)+' записей)').join(" · ")+'</p></div><div class="table-wrap"><table><thead><tr><th>Город</th><th>Дата</th><th>Машина</th><th>Водитель</th><th>Часы</th><th>Доход с НДС</th></tr></thead><tbody>';
+    html+=analysis.records.slice(0,15).map(x=>'<tr><td>'+esc(x.record.city)+'</td><td>'+dateRu(x.record.date)+'</td><td>'+esc(x.record.vehicle)+'</td><td>'+esc(x.record.driver||"—")+'</td><td>'+qty(x.record.hours)+'</td><td>'+money(x.record.amount)+'</td></tr>').join("")+'</tbody></table></div>';
+    if(analysis.records.length>15)html+='<p class="help">Показаны первые 15 строк из '+analysis.records.length+'.</p>';
+    if(analysis.issues.length)html+='<p class="help">Замечания: '+analysis.issues.slice(0,8).map(x=>esc(x.city)+', строка '+x.row+": "+esc(x.reason)).join("; ")+'</p>';
+    $("hourlyExcelPreview").innerHTML=html;$("commitHourlyExcel").disabled=additions.length===0&&updates.length===0;
+    $("hourlyExcelMessage").className="message";$("hourlyExcelMessage").textContent="Проверьте предпросмотр. Импорт начнётся только после подтверждения.";
+    pendingHourlyExcel={additions,updates};
+  }
+  $("previewHourlyExcel").onclick=async()=>{const msg=$("hourlyExcelMessage");try{pendingHourlyExcel=null;$("commitHourlyExcel").disabled=true;$("hourlyExcelPreview").innerHTML="";msg.className="message";msg.textContent="Читаю два листа часового реестра…";renderHourlyExcelPreview(await analyseHourlyExcel($("hourlyExcelFile").files[0]));}catch(error){msg.className="message error";msg.textContent=error.message;$("hourlyExcelPreview").innerHTML="";$("commitHourlyExcel").disabled=true;}};
+  $("commitHourlyExcel").onclick=()=>{if(!pendingHourlyExcel)return;const {additions,updates}=pendingHourlyExcel,updateMap=new Map(updates.map(x=>[x.record.sourceKey,x.record]));if(updateMap.size)db.trips=db.trips.map(x=>updateMap.get(x.sourceKey)||x);for(const item of additions)db.trips.push(item.record);const added=additions.length,updated=updates.length;save();pendingHourlyExcel=null;$("commitHourlyExcel").disabled=true;$("hourlyExcelPreview").innerHTML="";$("hourlyExcelMessage").textContent="Готово: добавлено "+added+" часовых записей, обновлено "+updated+".";};
+  $("hourlyExcelFile").addEventListener("change",()=>{pendingHourlyExcel=null;$("hourlyExcelPreview").innerHTML="";$("commitHourlyExcel").disabled=true;$("hourlyExcelMessage").textContent="Файл выбран. Нажмите «Проверить часовой Excel»."});
+
   function renderTripExcelPreview(analysis){
     const existing=new Map(db.trips.filter(x=>x.sourceKey).map(x=>[x.sourceKey,x]));
     const additions=[],updates=[];
@@ -942,59 +998,3 @@ function dedupeVehicleSnapshots(records){
     const f=added.filter(x=>x.type==="fine"),c=added.filter(x=>x.type==="commission"),rf=removals.filter(x=>x.type==="fine"),rc=removals.filter(x=>x.type==="commission");
     $("fineImportMessage").textContent="Добавлено штрафов: "+f.length+" на "+money(total(f,x=>x.amount))+". Комиссий: "+c.length+" на "+money(total(c,x=>x.amount))+". Удалено лишних копий: "+removals.length+" (штрафы: "+rf.length+", комиссии: "+rc.length+").";
   };
-  $("fuelFile").addEventListener("change",()=>{pendingFuelImport=null;$("fuelImportPreview").innerHTML="";$("commitFuelImport").disabled=true;$("fuelImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
-  $("fineFile").addEventListener("change",()=>{pendingFineImport=null;$("fineImportPreview").innerHTML="";$("commitFineImport").disabled=true;$("fineImportMessage").textContent="Файл выбран. Нажмите «Проверить файл»."});
-  $("addFine").onclick=()=>{const amount=parseNum($("manualFineAmount").value),vehicle=$("manualFineVehicle").value;if(amount<=0){toast("Укажите сумму больше нуля.");return;}db.fines.push({id:crypto.randomUUID(),vehicle,type:$("manualFineType").value,date:$("manualFineDate").value||todayISO(),amount,description:([$("manualFineCategory")?.value,$("manualFineDescription").value].filter(Boolean).join(" — "))});$("fineVehicle").value=vehicle;selectedVehicle=vehicle;save();$("manualFineAmount").value="";$("manualFineDescription").value="";toast("Запись добавлена и показана для выбранной машины.");};
-  $("addVehicleCost").onclick=()=>{
-    const vehicle=$("vehicleCostVehicle").value,category=$("vehicleCostCategory").value,date=$("vehicleCostDate").value||todayISO();
-    const amount=parseNum($("vehicleCostAmount").value),validUntil=$("vehicleCostValidUntil").value,description=$("vehicleCostDescription").value.trim();
-    if(!vehicle||!category||amount<=0){toast("Выберите машину, категорию и укажите сумму больше нуля.");return;}
-    db.vehicleCosts.push({id:crypto.randomUUID(),vehicle,category,date,amount,validUntil,description});
-    save();$("vehicleCostAmount").value="";$("vehicleCostValidUntil").value="";$("vehicleCostDescription").value="";
-    $("vehicleCostMessage").textContent="Расход сохранён.";toast("Расход по машине добавлен.");
-  };
-  $("depreciationMonth").addEventListener("change",renderVehicleCostsPage);
-  $("depreciationTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-depreciation]");if(b)saveDepreciation(b.dataset.saveDepreciation);});
-    $("addLeasingPayment").onclick=()=>{const vehicle=$("leasingVehicle").value,date=$("leasingDate").value||todayISO(),amount=parseNum($("leasingAmount").value),description=$("leasingDescription").value.trim();if(amount<=0){toast("Укажите сумму лизингового платежа больше нуля.");return;}db.leasing.push({id:crypto.randomUUID(),vehicle,date,amount,description});save();$("leasingAmount").value="";$("leasingDescription").value="";$("leasingMessage").textContent="Лизинговый платёж сохранён.";toast("Лизинговый платёж добавлен.");};
-  $("addUnexpectedExpense").onclick=()=>{const category=$("unexpectedCategory").value.trim(),amount=parseNum($("unexpectedAmount").value);if(!category||amount<=0){toast("Укажите статью и сумму внезапного расхода.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:$("unexpectedVehicle").value,type:"expense",category:"Внезапный расход: "+category,amount,date:$("unexpectedDate").value||todayISO(),description:$("unexpectedDescription").value.trim()});save();$("unexpectedCategory").value="";$("unexpectedAmount").value="";$("unexpectedDescription").value="";toast("Внезапный расход добавлен в расходы.");};
-  $("addDriver").onclick=()=>{const name=$("driverName").value.trim();if(!name){toast("Введите или выберите ФИО водителя.");return;}const period=$("driverPeriod").value||currentMonth(),vehicleNumber=$("driverVehicle").value,amount=parseNum($("driverAmount").value),phone=$("driverPhone").value.trim(),status=$("driverStatus").value;if(amount<0){toast("Сумма выплаты не может быть отрицательной.");return;}db.drivers.push({id:crypto.randomUUID(),name,vehicle:vehicleNumber,phone,period,amount,status});if(amount>0)db.finance.push({id:crypto.randomUUID(),vehicle:vehicleNumber,type:"expense",category:"Зарплата водителя",amount,date:period+"-01",description:name+" — фактическая выплата за "+period});save();$("driverName").value="";$("driverPhone").value="";$("driverAmount").value="";toast("Водитель добавлен; фактическая выплата за "+period+": "+money(amount));};
-  $("addMaintenance").onclick=()=>{const title=$("maintenanceTitle").value.trim(),interval=parseNum($("maintenanceInterval").value),lastKm=parseNum($("maintenanceLastKm").value);if(!title||interval<=0){toast("Укажите работу и интервал ТО.");return;}const vehicle=$("maintenanceVehicle").value;db.maintenancePlans=db.maintenancePlans.filter(p=>!(p.vehicle===vehicle&&p.title.toLowerCase()===title.toLowerCase()));db.maintenancePlans.push({vehicle,title,intervalKm:interval,lastKm});save();$("maintenanceTitle").value="";$("maintenanceInterval").value="";$("maintenanceLastKm").value="";toast("График ТО сохранён.");};
-  $("addRepair").onclick=()=>{const title=$("repairTitle").value.trim(),amount=parseNum($("repairAmount").value);if(!title){toast("Укажите вид работ.");return;}db.repairs.push({vehicle:$("repairVehicle").value,date:$("repairDate").value||todayISO(),title,amount,description:$("repairDescription").value});save();$("repairTitle").value="";$("repairAmount").value="";$("repairDescription").value="";toast("Ремонт добавлен.");};
-  function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
-  function exportRows(type){
-    let rows=[];
-    if(type==="fuel")rows=[["Дата","Машина","Топливо","Литры","Цена за литр","Сумма","АЗС"],...db.fuel.map(x=>[x.date,x.vehicle,x.product,x.quantity,x.unitPrice,x.amount,x.station])];
-    else if(type==="fines")rows=[["Дата","Машина","Тип","Сумма","Описание"],...db.fines.map(x=>[x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.amount,x.description])];
-    else if(type==="finance")rows=[["Дата","Машина","Тип","Категория","Сумма","Комментарий"],...db.finance.map(x=>[x.date,x.vehicle,x.type,x.category,x.amount,x.description])];
-    else if(type==="repairs")rows=[["Дата","Машина","Работы","Стоимость","Комментарий"],...db.repairs.map(x=>[x.date,x.vehicle,x.title,x.amount,x.description])];
-    else if(type==="trips")rows=[["Дата","Машина","Водитель","Место проведения / пункт","Количество","Единица","Доход, ₽"],...db.trips.map(x=>{const unit=x.quantityUnit||(x.calculationType==="hours"?"hours":"km");return [x.date,x.vehicle,x.driver,x.from,unit==="hours"?x.hours:x.mileage,unit==="hours"?"Часы":"КМ",x.amount];})];
-    else if(type==="vehicleCosts")rows=[["Дата","Машина","Категория","Сумма, ₽","Действует до","Описание"],...db.vehicleCosts.map(x=>[x.date,x.vehicle,x.category,x.amount,x.validUntil,x.description])];
-    downloadCSV(type+".csv",rows);
-  }
-  document.querySelectorAll("[data-export]").forEach(b=>b.onclick=()=>exportRows(b.dataset.export));
-  $("exportLeasing").onclick=()=>{const rows=[["Дата","Машина","Сумма, ₽","Описание"],...db.leasing.map(x=>[x.date,x.vehicle,x.amount,x.description])];downloadCSV("leasing.csv",rows);};
-  $("exportAll").onclick=()=>{const blob=new Blob([JSON.stringify(db,null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="moy-avtopark-backup.json";a.click();URL.revokeObjectURL(a.href);};
-  $("exportReport").onclick=()=>{
-    const r=reportRange(),pick=(a,v)=>a.filter(x=>(!v||x.vehicle===v)&&inReportRange(x,r));
-    const headers=["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Документы и прочее, ₽","Лизинг, ₽","Амортизация (оценка), ₽","Накладные, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"];
-    const rows=[headers,...VEHICLES.map(v=>{
-      const trips=pick(db.trips,v),fuel=pick(db.fuel,v),fines=pick(db.fines,v),fin=pick(db.finance,v),repairs=pick(db.repairs,v),leases=pick(db.leasing,v),costs=pick(db.vehicleCosts,v);
-      const income=total(fin.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount),overhead=income*OVERHEAD_RATE;
-      const fuelCost=total(fuel,x=>x.amount),fine=total(fines.filter(x=>x.type==="fine"),x=>x.amount),commission=total(fines.filter(x=>x.type==="commission"),x=>x.amount),repair=total(repairs,x=>x.amount),lease=total(leases,x=>x.amount),vehicleCosts=total(costs,x=>x.amount),depreciation=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
-      const expenses=total(fin.filter(x=>x.type==="expense"),x=>x.amount)+fuelCost+fine+commission+repair+vehicleCosts+lease+depreciation+overhead;
-      return [v,total(fuel,x=>x.quantity),fuelCost,fine,commission,repair,vehicleCosts,lease,depreciation,overhead,income,expenses,income-expenses];
-    })];
-    downloadCSV("otchet-avtopark-"+r.from+"-"+r.to+".csv",rows);
-  };
-  // Selectors and defaults
-  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(options);
-  options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
-  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(id=>{const el=$(id);if(el)el.value=selectedVehicle;});
-  // Refresh all vehicle-dependent views whenever the selected plate changes.
-  $("fuelVehicle").addEventListener("change",()=>{selectedVehicle=$("fuelVehicle").value;renderAll();});
-  $("fineVehicle").addEventListener("change",()=>{selectedVehicle=$("fineVehicle").value;$("manualFineVehicle").value=selectedVehicle;renderAll();});
-  
-  
-  $("leasingDate").value=todayISO();
-  $("driverPeriod").value=currentMonth();
-  $("vehicleCostDate").value=todayISO();
