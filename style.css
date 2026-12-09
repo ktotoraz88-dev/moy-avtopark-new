@@ -56,3 +56,5 @@ body.desktop-layout .table-wrap{overflow-x:auto!important}
 
 .trip-inline-select{border:1px solid #dfe4ed;border-radius:7px;padding:8px;font:11px Inter,Arial;background:#fff;color:var(--ink)}.trip-km-control,.trip-hour-control{width:105px}.trip-km-control[hidden],.trip-hour-control[hidden]{display:none}
 
+
+.finance-big-card.loss{border:2px solid #c75b5b;background:#fff7f7}

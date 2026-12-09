@@ -512,10 +512,13 @@ function dedupeVehicleSnapshots(records){
   function renderFinanceStats(){
     const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount)+total(db.trips,x=>x.amount);
     const expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+overheadTotal()+total(db.leasing,x=>x.amount)+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
+    const result=income-expenses;
+    const headline=$("financeHeadline");
+    if(headline)headline.innerHTML='<div class="finance-big-card"><span>ОБЩИЙ ДОХОД</span><strong>'+money(income)+'</strong><small>Поступления и оплаченные рейсы</small></div><div class="finance-big-card"><span>ОБЩИЙ РАСХОД</span><strong>'+money(expenses)+'</strong><small>Топливо, лизинг, ремонты, штрафы и прочие затраты</small></div><div class="finance-big-card '+(result>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</span><strong>'+money(result)+'</strong><small>'+(result>=0?"Доходы превышают расходы":"Расходы превышают доходы")+'</small></div>';
     const el=$("financeStats");
-    if(el)el.innerHTML=[cardStat("Доходы",money(income),"Поступления и оплата рейсов","↗"),cardStat("Расходы",money(expenses),"Все учтённые расходы","↘"),cardStat("Баланс",money(income-expenses),"Доходы минус расходы","=")].join("");
+    if(el)el.innerHTML=[cardStat("Рейсы",db.trips.length,"Учтено рейсов","⇄"),cardStat("Финансовые операции",db.finance.length,"Поступления и расходы","▤"),cardStat("Амортизация",money(totalDepreciationAll()),"Расчёт по пробегу","↘")].join("");
     const status=$("financeRenderStatus");
-    if(status)status.textContent="Данные загружены: "+db.finance.length+" финансовых операций, "+db.trips.length+" рейсов.";
+    if(status)status.textContent="Сводка показана вверху страницы. Доходы и расходы рассчитаны по всем загруженным данным.";
   }
   function renderFinanceBreakdown(){
     const status=$("financeRenderStatus");
