@@ -1,6 +1,6 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
-let map=null,layer=null,loading=false,lastLoaded=0,lastAttempt=0,lastVehicles=[];
+let map=null,layer=null,loading=false,lastLoaded=0,lastAttempt=0,lastVehicles=[],selectedGpsVehicle="";
 const AUTO_REFRESH_MS=15*60*1000;
 const client=window.supabase?.createClient("https://tmojdzjbjdjsltpbbpbn.supabase.co","sb_publishable_38HFD0PHkhVhTvSiYxMY4Q_AIi7ZNos");
 function status(s,bad=false){const e=$("gpsMessage");if(e){e.textContent=s;e.className="message"+(bad?" error":"");}}
@@ -16,11 +16,13 @@ function initMap(){
 function drawMarkers(){
  if(!gpsPageVisible()||!initMap()||!layer)return;
  layer.clearLayers();const valid=[];
- for(const v of lastVehicles){if(v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))){
+ const visible=selectedGpsVehicle?lastVehicles.filter(v=>(v.vehicleNumber||v.name)===selectedGpsVehicle):lastVehicles;
+ for(const v of visible){if(v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))){
   valid.push(v);const marker=L.marker([Number(v.latitude),Number(v.longitude)]).addTo(layer);
   marker.bindPopup("<b>"+safe(v.vehicleNumber||v.name)+"</b><br>"+safe(v.time?new Date(v.time).toLocaleString("ru-RU"):"—")+"<br>Скорость: "+safe(v.speed??"—")+" км/ч");
  }}
- if(valid.length)map.fitBounds(L.latLngBounds(valid.map(v=>[Number(v.latitude),Number(v.longitude)])).pad(.18),{maxZoom:12});
+ if(selectedGpsVehicle&&valid.length){map.setView([Number(valid[0].latitude),Number(valid[0].longitude)],13);}
+ else if(valid.length)map.fitBounds(L.latLngBounds(valid.map(v=>[Number(v.latitude),Number(v.longitude)])).pad(.18),{maxZoom:12});
  else map.setView([55.75,37.61],4);
  setTimeout(()=>map&&map.invalidateSize(),100);
 }
@@ -94,7 +96,8 @@ const clearEventsButton=$("clearGpsEvents");
 if(clearEventsButton)clearEventsButton.addEventListener("click",()=>{localStorage.removeItem(GPS_EVENTS_KEY);renderGpsEvents();});
 renderGpsEvents();
 function renderRows(vehicles){
- $("gpsVehicleList").innerHTML=vehicles.map(v=>{
+ const visible=selectedGpsVehicle?vehicles.filter(v=>(v.vehicleNumber||v.name)===selectedGpsVehicle):vehicles;
+ $("gpsVehicleList").innerHTML=visible.map(v=>{
   const ok=v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude));
   const speed=v.speed==null?null:Number(v.speed);
   const movement=!ok?"Нет связи GPS":!Number.isFinite(speed)?"Нет данных о скорости":speed>3?"Движется":"Стоит";
@@ -103,6 +106,23 @@ function renderRows(vehicles){
   return "<tr><td><b>"+safe(v.vehicleNumber||v.name)+"</b></td><td>"+safe(v.time?new Date(v.time).toLocaleString("ru-RU"):"—")+"</td><td>"+(v.mileageKm!=null?safe(Number(v.mileageKm).toLocaleString("ru-RU",{maximumFractionDigits:1})+" км"):"—")+"</td><td>"+(v.fuelLevel!=null?safe(Number(v.fuelLevel).toLocaleString("ru-RU",{maximumFractionDigits:1})+(v.fuelUnit==="%"?" %":v.fuelUnit==="л"?" л":"")):"—")+"</td><td>"+(v.fuelConsumption!=null?safe(Number(v.fuelConsumption).toLocaleString("ru-RU",{maximumFractionDigits:2})+" "+(v.fuelConsumptionUnit||"")):"—")+"</td><td>"+ignition+"</td><td>"+(speed==null?"—":safe(speed)+" км/ч")+"</td><td>"+(ok?Number(v.latitude).toFixed(5)+", "+Number(v.longitude).toFixed(5):"—")+"</td><td>"+safe(movement)+"<br>"+gpsCell+"</td></tr>";
  }).join("");
 }
+function renderGpsVehiclePicker(){
+ const select=$("gpsVehicleSelect");if(!select)return;
+ const current=selectedGpsVehicle;select.value=current;
+}
+function renderSelectedGpsVehicle(){
+ const panel=$("gpsSelectedVehicleInfo");if(!panel)return;
+ if(!selectedGpsVehicle){panel.textContent="Показаны все машины. Выбери одну, чтобы сфокусировать карту и таблицу на её последнем GPS-сигнале.";return;}
+ const v=lastVehicles.find(x=>(x.vehicleNumber||x.name)===selectedGpsVehicle);
+ if(!v){panel.textContent=selectedGpsVehicle+": GPS-данные пока не получены.";return;}
+ const valid=v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude));
+ panel.innerHTML="<b>"+safe(selectedGpsVehicle)+"</b> · "+(valid?"Координаты: "+Number(v.latitude).toFixed(5)+", "+Number(v.longitude).toFixed(5):"Нет актуальной GPS-точки")+" · Скорость: "+(v.speed==null?"—":safe(v.speed)+" км/ч")+" · Последний сигнал: "+safe(v.time?new Date(v.time).toLocaleString("ru-RU"):"нет времени");
+}
+const gpsVehicleSelect=$("gpsVehicleSelect");
+if(gpsVehicleSelect)gpsVehicleSelect.addEventListener("change",()=>{
+ selectedGpsVehicle=gpsVehicleSelect.value||"";
+ renderRows(lastVehicles);renderSelectedGpsVehicle();drawMarkers();
+});
 async function load(){
  if(loading)return;loading=true;lastAttempt=Date.now();status("Запрашиваю актуальные данные у GPStat…");
  $("gpsVehicleList").innerHTML='<tr><td colspan="9">Получение данных…</td></tr>';
@@ -115,7 +135,7 @@ async function load(){
   if(!vehicles.length)throw new Error("GPStat вернул пустой список машин.");
   const order=["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
   vehicles.sort((a,b)=>{const ai=order.indexOf(a.vehicleNumber||a.name),bi=order.indexOf(b.vehicleNumber||b.name);return (ai<0?99:ai)-(bi<0?99:bi);});
-  lastVehicles=vehicles;recordGpsEvents(vehicles);renderRows(vehicles);renderFleetOverview(vehicles);
+  lastVehicles=vehicles;recordGpsEvents(vehicles);renderGpsVehiclePicker();renderRows(vehicles);renderSelectedGpsVehicle();renderFleetOverview(vehicles);
   if(typeof window.updateFleetMileageFromGps==="function")window.updateFleetMileageFromGps(vehicles);
   if(gpsPageVisible())drawMarkers();
   const valid=vehicles.filter(v=>v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))).length;

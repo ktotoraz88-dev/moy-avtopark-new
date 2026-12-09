@@ -60,3 +60,7 @@ body.desktop-layout .table-wrap{overflow-x:auto!important}
 .finance-big-card.loss{border:2px solid #c75b5b;background:#fff7f7}
 
 .finance-vehicle-picker{max-width:420px;margin:12px 0}.finance-vehicle-result{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1fr);gap:12px;margin:12px 0}.finance-mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.finance-mini-grid>div{background:var(--panel,#fff);border:1px solid var(--border,#ddd);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px}.finance-mini-grid span{font-size:12px;opacity:.72}.finance-mini-grid b{font-size:20px}@media(max-width:680px){.finance-vehicle-result{grid-template-columns:1fr}}
+
+.finance-selected-panel{margin:14px 0 18px;padding:18px;border:1px solid var(--border,#dfe4ed);border-radius:14px;background:var(--panel,#fff)}
+.gps-selected-panel{margin:12px 0;padding:14px;border:1px solid var(--border,#dfe4ed);border-radius:12px;background:var(--panel,#fff)}
+.gps-selected-panel .form-grid{max-width:420px;margin:0 0 8px}
