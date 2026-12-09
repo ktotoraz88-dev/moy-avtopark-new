@@ -907,13 +907,13 @@ function dedupeVehicleSnapshots(records){
       "3001729320":"Х561ТВ716"
     };
     const records=[],issues=[];
-    let activeCard="",headerFound=false;
+    let activeCard="",headerFound=false;const seenCards=new Set();
     for(let i=0;i<rows.length;i++){
       const row=rows[i]||[],first=String(row[0]??"").trim();
       const cardMatch=first.match(/карта\s*№\s*(\d+)/i);
-      if(cardMatch){activeCard=cardMatch[1];continue;}
-      if(/^(?:дата)$/i.test(String(row[0]??"").trim())&&/наименован/i.test(String(row[2]??""))){headerFound=true;continue;}
-      if(!activeCard||!cardVehicles[activeCard]||!row.some(v=>String(v??"").trim()))continue;
+      if(cardMatch){activeCard=cardMatch[1];seenCards.add(activeCard);continue;}
+      if(/^(?:дата)$/i.test(String(row[0]??"").trim())&&/наименован/i.test(String(row[2]??""))){headerFound=true;if(!activeCard)activeCard="__single__";continue;}
+      if(!activeCard||!row.some(v=>String(v??"").trim()))continue;
       if(/итого|всего|общее количество/i.test(row.map(v=>String(v??"")).join(" ")))continue;
       const date=parseDateCell(row[0]);
       const product=String(row[2]??"").trim();
@@ -928,7 +928,7 @@ function dedupeVehicleSnapshots(records){
       if(!(quantity>0)){issues.push({rowNumber:i+1,reason:"Не распознано количество топлива"});continue;}
       if(!(amount>0)){issues.push({rowNumber:i+1,reason:"Не распознана сумма после скидки"});continue;}
       if(!product){issues.push({rowNumber:i+1,reason:"Не указано наименование топлива"});continue;}
-      const vehicle=cardVehicles[activeCard];
+      const vehicle=cardVehicles[activeCard]||(seenCards.size<=1? $("fuelVehicle").value:"");if(!vehicle){issues.push({rowNumber:i+1,reason:"Не удалось определить машину по карте; общий файл должен содержать номера карт"});continue;}
       const rawDate=String(row[0]??"").trim();
       const sourceKey="ppr-card:"+activeCard+":"+i+":"+rawDate;
       const unitPrice=parseNum(row[6])||amount/quantity;
@@ -1179,9 +1179,9 @@ function dedupeVehicleSnapshots(records){
     })];
     downloadCSV("otchet-avtopark-"+r.from+"-"+r.to+".csv",rows);
   };
-  ["fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(options);
+  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(options);
   options("bulkDeleteVehicle"); $("bulkDeleteVehicle").value=selectedVehicle; $("bulkDeleteMonth").value=currentMonth(); $("bulkDeleteDay").value=todayISO(); updateBulkDeletePeriod();
-  ["fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(id=>{const el=$(id);if(el)el.value=selectedVehicle;});
+  ["fuelVehicle","fineVehicle","manualFineVehicle","driverVehicle","repairVehicle","tripVehicle","maintenanceVehicle","unexpectedVehicle","leasingVehicle","vehicleCostVehicle"].forEach(id=>{const el=$(id);if(el)el.value=selectedVehicle;});
   $("fineVehicle").addEventListener("change",()=>{selectedVehicle=$("fineVehicle").value;$("manualFineVehicle").value=selectedVehicle;renderAll();});
   $("leasingDate").value=todayISO();
   $("driverPeriod").value=currentMonth();
