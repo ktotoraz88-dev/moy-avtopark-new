@@ -491,6 +491,17 @@ function dedupeVehicleSnapshots(records){
     $("financeBreakdownCategories").innerHTML=cats.map(c=>'<tr><td>'+esc(c)+'</td><td><b>'+money(vals[c]||0)+'</b></td></tr>').join("")+'<tr><th>ИТОГО РАСХОДЫ</th><th>'+money(Object.values(vals).reduce((a,b)=>a+b,0))+'</th></tr>';
     const calc=v=>{const fin=sumFin(v,"expense"),fuel=sumFuel(v),fine=sumFine(v,"fine"),comm=sumFine(v,"commission"),rep=sumRepair(v),lease=sumLeasing(v),cost=sumVehicleCosts(v),dep=depreciationForAll(v),inc=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount),oh=inc*OVERHEAD_RATE;return {fin,fuel,fine,comm,rep,lease,cost,dep,oh,inc,exp:fin+fuel+fine+comm+rep+lease+cost+dep+oh};};
     $("financeBreakdownVehicles").innerHTML=VEHICLES.map(v=>{const x=calc(v);return '<tr><td><b>'+esc(v)+'</b></td><td>'+money(x.fin)+'</td><td>'+money(x.fuel)+'</td><td>'+money(x.fine)+'</td><td>'+money(x.comm)+'</td><td>'+money(x.rep)+'</td><td>'+money(x.lease)+'</td><td>'+money(x.cost)+'</td><td>'+money(x.dep)+'</td><td>'+money(x.oh)+'</td><td><b>'+money(x.exp)+'</b></td><td class="'+(x.inc-x.exp>=0?"positive":"negative")+'">'+money(x.inc-x.exp)+'</td></tr>';}).join("");
+    const picker=$("financeVehicleSelect");
+    const renderVehicleDetail=()=>{
+      const v=picker?.value||VEHICLES[0],x=calc(v),result=x.inc-x.exp;
+      const panel=$("financeVehicleResult");
+      if(panel)panel.innerHTML='<div class="finance-big-card"><span>МАШИНА '+esc(v)+'</span><strong>'+money(result)+'</strong><small>'+(result>=0?'Прибыль':'Убыток')+'</small></div><div class="finance-mini-grid"><div><span>Доходы</span><b>'+money(x.inc)+'</b></div><div><span>Расходы</span><b>'+money(x.exp)+'</b></div></div>';
+      const cats=[["Доходы",x.inc],["Финансовые расходы",x.fin],["Топливо",x.fuel],["Штрафы",x.fine],["Комиссии",x.comm],["Ремонты",x.rep],["Лизинг",x.lease],["Документы и прочее",x.cost],["Амортизация",x.dep],["Накладные 15%",x.oh]];
+      const body=$("financeVehicleCategories");
+      if(body)body.innerHTML=cats.map(([name,value])=>'<tr><td>'+name+'</td><td><b>'+money(value)+'</b></td></tr>').join("")+'<tr><th>Чистый результат</th><th class="'+(result>=0?'positive':'negative')+'">'+money(result)+'</th></tr>';
+    };
+    if(picker)picker.onchange=renderVehicleDetail;
+    renderVehicleDetail();
     const vehicleResults=VEHICLES.map(v=>({vehicle:v,...calc(v),result:calc(v).inc-calc(v).exp}));
     const profitRows=vehicleResults.filter(x=>x.result>0).sort((a,b)=>b.result-a.result);
     const lossRows=vehicleResults.filter(x=>x.result<0).sort((a,b)=>a.result-b.result);
