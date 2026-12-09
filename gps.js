@@ -16,7 +16,8 @@ function initMap(){
 function drawMarkers(){
  if(!gpsPageVisible()||!initMap()||!layer)return;
  layer.clearLayers();const valid=[];
- const visible=selectedGpsVehicle?lastVehicles.filter(v=>(v.vehicleNumber||v.name)===selectedGpsVehicle):lastVehicles;\n for(const v of visible){if(v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))){
+ const visible=selectedGpsVehicle?lastVehicles.filter(v=>(v.vehicleNumber||v.name)===selectedGpsVehicle):lastVehicles;
+ for(const v of visible){if(v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude))){
   valid.push(v);const marker=L.marker([Number(v.latitude),Number(v.longitude)]).addTo(layer);
   marker.bindPopup("<b>"+safe(v.vehicleNumber||v.name)+"</b><br>"+safe(v.time?new Date(v.time).toLocaleString("ru-RU"):"—")+"<br>Скорость: "+safe(v.speed??"—")+" км/ч");
  }}
