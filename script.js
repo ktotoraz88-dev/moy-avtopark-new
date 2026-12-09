@@ -129,7 +129,8 @@ function dedupeVehicleSnapshots(records){
         // duplicate rows from an older localStorage snapshot.
         for(const key of DATA_ARRAYS)if(key!=="fuel")db[key]=dedupeRecords(db[key],key==="fines",key==="trips",false);
         db.fines=dedupeFineRecords(data.data.fines);
-        db.vehicles=dedupeVehicleSnapshots(db.vehicles);
+        // Cloud vehicle list is authoritative; prevent stale browser snapshots from restoring removed vehicles.
+        db.vehicles=dedupeVehicleSnapshots(data.data.vehicles);
         migrateVehicleNames(db);
         for(const k of DATA_ARRAYS)if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
@@ -1142,11 +1143,6 @@ function dedupeVehicleSnapshots(records){
     if(!pendingFineImport)return;
     const added=pendingFineImport.records.slice(),removals=pendingFineImport.removals||[],removeSet=new Set(removals);
     if(!added.length&&!removeSet.size){toast("Изменений нет.");return;}
-    const importedVehicles=[...new Set(added.map(x=>String(x.vehicle||"").trim()).filter(Boolean))];
-    for(const number of importedVehicles){
-      if(!VEHICLES.includes(number))VEHICLES.push(number);
-      if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"Не указана",type:"Самосвал",status:"Нет данных GPS",mileage:0});
-    }
     if(removeSet.size)db.fines=db.fines.filter(x=>!removeSet.has(x));
     for(const record of added)db.fines.push(record);
     save();pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";
