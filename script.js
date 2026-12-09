@@ -491,6 +491,12 @@ function dedupeVehicleSnapshots(records){
     $("financeBreakdownCategories").innerHTML=cats.map(c=>'<tr><td>'+esc(c)+'</td><td><b>'+money(vals[c]||0)+'</b></td></tr>').join("")+'<tr><th>ИТОГО РАСХОДЫ</th><th>'+money(Object.values(vals).reduce((a,b)=>a+b,0))+'</th></tr>';
     const calc=v=>{const fin=sumFin(v,"expense"),fuel=sumFuel(v),fine=sumFine(v,"fine"),comm=sumFine(v,"commission"),rep=sumRepair(v),lease=sumLeasing(v),cost=sumVehicleCosts(v),dep=depreciationForAll(v),inc=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount),oh=inc*OVERHEAD_RATE;return {fin,fuel,fine,comm,rep,lease,cost,dep,oh,inc,exp:fin+fuel+fine+comm+rep+lease+cost+dep+oh};};
     $("financeBreakdownVehicles").innerHTML=VEHICLES.map(v=>{const x=calc(v);return '<tr><td><b>'+esc(v)+'</b></td><td>'+money(x.fin)+'</td><td>'+money(x.fuel)+'</td><td>'+money(x.fine)+'</td><td>'+money(x.comm)+'</td><td>'+money(x.rep)+'</td><td>'+money(x.lease)+'</td><td>'+money(x.cost)+'</td><td>'+money(x.dep)+'</td><td>'+money(x.oh)+'</td><td><b>'+money(x.exp)+'</b></td><td class="'+(x.inc-x.exp>=0?"positive":"negative")+'">'+money(x.inc-x.exp)+'</td></tr>';}).join("");
+    const vehicleResults=VEHICLES.map(v=>({vehicle:v,...calc(v),result:calc(v).inc-calc(v).exp}));
+    const profitRows=vehicleResults.filter(x=>x.result>0).sort((a,b)=>b.result-a.result);
+    const lossRows=vehicleResults.filter(x=>x.result<0).sort((a,b)=>a.result-b.result);
+    const summaryRow=x=>'<tr><td><b>'+esc(x.vehicle)+'</b></td><td>'+money(x.inc)+'</td><td>'+money(x.exp)+'</td><td class="' +(x.result>=0?"positive":"negative")+'"><b>'+money(x.result)+'</b></td></tr>';
+    $("financeProfitVehicles").innerHTML=profitRows.map(summaryRow).join("")||'<tr><td colspan="4">Пока нет машин с положительным результатом.</td></tr>';
+    $("financeLossVehicles").innerHTML=lossRows.map(summaryRow).join("")||'<tr><td colspan="4">Убыточных машин нет.</td></tr>';
     const rows=[];
     for(const x of db.finance.filter(x=>x.type==="expense"))rows.push([x.date,x.vehicle,"Финансы",x.category+" · "+(x.description||""),x.amount]);
     for(const x of db.fuel)rows.push([x.date,x.vehicle,"Топливо",(x.product||"ДТ")+" · "+(x.station||x.description||""),x.amount]);
