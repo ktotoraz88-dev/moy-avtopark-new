@@ -39,8 +39,10 @@
   if (!Array.isArray(db.trips)) db.trips=[];
   if (!Array.isArray(db.leasing)) db.leasing=[];
   delete db.engineHours; db.vehicles.forEach(v=>{if(v&&typeof v==="object")delete v.engineHours;});
+  // The seven configured fleet vehicles are the only vehicles shown in the app.
+  // Old browser snapshots must not expand the fleet with imported report-only plates.
+  db.vehicles=db.vehicles.filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim()));
   VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
-  db.vehicles.forEach(vehicle=>{const number=String(vehicle?.number||"").trim();if(number&&!VEHICLES.includes(number))VEHICLES.push(number);});
   let selectedVehicle = VEHICLES[0];
 
   const DATA_ARRAYS=["vehicles","fuel","fines","finance","drivers","repairs","trips","leasing","vehicleCosts","maintenancePlans"];
@@ -130,7 +132,7 @@ function dedupeVehicleSnapshots(records){
         for(const key of DATA_ARRAYS)if(key!=="fuel")db[key]=dedupeRecords(db[key],key==="fines",key==="trips",false);
         db.fines=dedupeFineRecords(data.data.fines);
         // Cloud vehicle list is authoritative; prevent stale browser snapshots from restoring removed vehicles.
-        db.vehicles=dedupeVehicleSnapshots(data.data.vehicles);
+        db.vehicles=dedupeVehicleSnapshots(data.data.vehicles).filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim()));
         migrateVehicleNames(db);
         for(const k of DATA_ARRAYS)if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
