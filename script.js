@@ -1232,4 +1232,7 @@ function dedupeVehicleSnapshots(records){
   // Render local data immediately; cloud loading happens in the background.
   renderAll();
   initCloud();
+  setInterval(refreshCloudData,30000);
+  window.addEventListener("focus",refreshCloudData);
+  document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")refreshCloudData();});
 })();
