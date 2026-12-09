@@ -485,7 +485,25 @@ function dedupeVehicleSnapshots(records){
     for(const v of VEHICLES){const km=total(trips.filter(x=>x.vehicle===v),x=>Math.max(0,Number(x.mileage)||0)),amount=km*depreciationRate(v);if(amount>0)rows.push(["Амортизация (оценка)",v,qty(km)+" км × "+money(depreciationRate(v))+"/км",km,amount]);}
     rows.push(["Накладные расходы 15%","Все машины","15% от доходов за день","",dayIncome*OVERHEAD_RATE]);downloadCSV("otchet-"+date+".csv",rows);
   }
-  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();renderFleetAlerts();renderMonthlyReport();renderReportRange();}
+  function renderFinanceBreakdown(){
+    const cats=["Финансовые расходы","Топливо","Штрафы","Комиссии","Ремонты","Лизинг","Документы и прочее","Амортизация (расчёт)","Накладные 15%"];
+    const vals={"Финансовые расходы":total(db.finance.filter(x=>x.type==="expense"),x=>x.amount),"Топливо":total(db.fuel,x=>x.amount),"Штрафы":total(db.fines.filter(x=>x.type==="fine"),x=>x.amount),"Комиссии":total(db.fines.filter(x=>x.type==="commission"),x=>x.amount),"Ремонты":total(db.repairs,x=>x.amount),"Лизинг":total(db.leasing,x=>x.amount),"Документы и прочее":total(db.vehicleCosts,x=>x.amount),"Амортизация (расчёт)":totalDepreciationAll(),"Накладные 15%":overheadTotal()};
+    $("financeBreakdownCategories").innerHTML=cats.map(c=>'<tr><td>'+esc(c)+'</td><td><b>'+money(vals[c]||0)+'</b></td></tr>').join("")+'<tr><th>ИТОГО РАСХОДЫ</th><th>'+money(Object.values(vals).reduce((a,b)=>a+b,0))+'</th></tr>';
+    const calc=v=>{const fin=sumFin(v,"expense"),fuel=sumFuel(v),fine=sumFine(v,"fine"),comm=sumFine(v,"commission"),rep=sumRepair(v),lease=sumLeasing(v),cost=sumVehicleCosts(v),dep=depreciationForAll(v),inc=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount),oh=inc*OVERHEAD_RATE;return {fin,fuel,fine,comm,rep,lease,cost,dep,oh,inc,exp:fin+fuel+fine+comm+rep+lease+cost+dep+oh};};
+    $("financeBreakdownVehicles").innerHTML=VEHICLES.map(v=>{const x=calc(v);return '<tr><td><b>'+esc(v)+'</b></td><td>'+money(x.fin)+'</td><td>'+money(x.fuel)+'</td><td>'+money(x.fine)+'</td><td>'+money(x.comm)+'</td><td>'+money(x.rep)+'</td><td>'+money(x.lease)+'</td><td>'+money(x.cost)+'</td><td>'+money(x.dep)+'</td><td>'+money(x.oh)+'</td><td><b>'+money(x.exp)+'</b></td><td class="'+(x.inc-x.exp>=0?"positive":"negative")+'">'+money(x.inc-x.exp)+'</td></tr>';}).join("");
+    const rows=[];
+    for(const x of db.finance.filter(x=>x.type==="expense"))rows.push([x.date,x.vehicle,"Финансы",x.category+" · "+(x.description||""),x.amount]);
+    for(const x of db.fuel)rows.push([x.date,x.vehicle,"Топливо",(x.product||"ДТ")+" · "+(x.station||x.description||""),x.amount]);
+    for(const x of db.fines)rows.push([x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.description||"",x.amount]);
+    for(const x of db.repairs)rows.push([x.date,x.vehicle,"Ремонт",(x.title||"")+" · "+(x.description||""),x.amount]);
+    for(const x of db.leasing)rows.push([x.date,x.vehicle,"Лизинг",x.description||"Платёж",x.amount]);
+    for(const x of db.vehicleCosts)rows.push([x.date,x.vehicle,"Документы/прочее",(x.category||"")+" · "+(x.description||""),x.amount]);
+    for(const v of VEHICLES){for(const x of db.trips.filter(x=>x.vehicle===v&&Number(x.mileage)>0)){const a=Number(x.mileage)*depreciationRate(v);if(a>0)rows.push([x.date,v,"Амортизация (расчёт)",qty(x.mileage)+" км × "+money(depreciationRate(v))+"/км",a]);}const inc=sumFin(v,"income")+total(db.trips.filter(x=>x.vehicle===v),x=>x.amount),oh=inc*OVERHEAD_RATE;if(oh>0)rows.push(["—",v,"Накладные (расчёт)","15% от доходов машины",oh]);}
+    rows.sort((a,b)=>String(b[0]).localeCompare(String(a[0])));
+    $("financeBreakdownOperations").innerHTML=rows.map(x=>'<tr><td>'+dateRu(x[0])+'</td><td>'+esc(x[1])+'</td><td>'+esc(x[2])+'</td><td>'+esc(x[3])+'</td><td>'+money(x[4])+'</td></tr>').join("")||'<tr><td colspan="5">Расходных записей пока нет</td></tr>';
+    $("financeBreakdownExport").onclick=()=>downloadCSV("finance-breakdown.csv",[["Дата","Машина","Раздел","Статья/описание","Сумма"],...rows]);
+  }
+  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();renderFinanceBreakdown();renderFleetAlerts();renderMonthlyReport();renderReportRange();}
   window.updateFleetMileageFromGps = function(records){
     if(!Array.isArray(records)||!records.length)return 0;
     let changed=0;
