@@ -40,6 +40,7 @@
   if (!Array.isArray(db.leasing)) db.leasing=[];
   delete db.engineHours; db.vehicles.forEach(v=>{if(v&&typeof v==="object")delete v.engineHours;});
   VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
+  db.vehicles.forEach(vehicle=>{const number=String(vehicle?.number||"").trim();if(number&&!VEHICLES.includes(number))VEHICLES.push(number);});
   let selectedVehicle = VEHICLES[0];
 
   const DATA_ARRAYS=["vehicles","fuel","fines","finance","drivers","repairs","trips","leasing","vehicleCosts","maintenancePlans"];
@@ -995,15 +996,26 @@ function dedupeVehicleSnapshots(records){
   function isLegacyFineTotalRow(x){
     return x&&x.type==="fine"&&Number(x.amount)>0&&/^20[5-9]\d-/.test(String(x.date||""))&&/^штрафы\s*[·|]\s*\d+$/i.test(normalizeCell(x.description));
   }
-  function fineImportRecord(row,dateInfo,type,amount,amountIndices){
+  function extractFineVehicle(row){
+    const text=row.map(x=>String(x??"")).join(" ");
+    const match=text.match(/(?:№\s*машины|номер\s*машины|госномер|государственный\s*номер)\s*[:№]?\s*([АВЕКМНОРСТУХABEKMHOPCTYX]\s*\d{3}\s*[АВЕКМНОРСТУХABEKMHOPCTYX]{2}\s*\d{2,3})/i);
+    if(!match)return "";
+    return match[1].toUpperCase().replace(/\s+/g,"");
+  }
+  function fineImportRecord(row,dateInfo,type,amount,amountIndices,vehicle,rowNumber){
     const description=row.filter((x,i)=>String(x??"").trim()&&i!==dateInfo.index&&!amountIndices.includes(i)).map(x=>String(x).trim()).join(" · ");
-    return {id:crypto.randomUUID(),vehicle:importVehicle(row,"fineVehicle"),type,date:dateInfo.date,amount:Math.round(amount*100)/100,description:description.slice(0,240)};
+    const resolvedVehicle=vehicle||importVehicle(row,"fineVehicle");
+    return {id:crypto.randomUUID(),sourceKey:"fine-report-row:"+rowNumber+":"+resolvedVehicle+":"+dateInfo.date+":"+type,vehicle:resolvedVehicle,type,date:dateInfo.date,amount:Math.round(amount*100)/100,description:description.slice(0,240)};
   }
   function analyseFineRows(rows){
     const schema=findFineSchema(rows),records=[],issues=[];
+    let activeVehicle=$("fineVehicle")?.value||VEHICLES[0];
+    const discoveredVehicles=new Set();
     const hasTypedColumns=schema.fineAmountIndices.length>0||schema.commissionAmountIndices.length>0;
     rows.forEach((row,i)=>{
       if(i===schema.headerIndex||!row||!row.some(x=>String(x??"").trim()))return;
+      const sectionVehicle=extractFineVehicle(row);
+      if(sectionVehicle){activeVehicle=sectionVehicle;discoveredVehicles.add(sectionVehicle);return;}
       if(hasTypedColumns){
         const dateInfo=fineDateInfo(row,schema);
         if(!dateInfo.date){if(row.some((x,j)=>[...schema.fineAmountIndices,...schema.commissionAmountIndices].includes(j)&&parseNum(x)>0))issues.push({rowNumber:i+1,reason:"Не распознана дата"});return;}
@@ -1017,7 +1029,7 @@ function dedupeVehicleSnapshots(records){
           const type=baseType==="fine"&&commissionFallback?"commission":baseType;
           const values=indices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
           if(values.length>1){issues.push({rowNumber:i+1,reason:"Заполнено несколько столбцов суммы "+label+" — строка пропущена"});continue;}
-          if(values.length===1){records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,values[0].amount,indices)});found++;}
+          if(values.length===1){records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,values[0].amount,indices,activeVehicle,i+1)});found++;}
         }
         // Общая сумма рядом с уже заполненным типизированным столбцом
         // обычно повторяет ту же операцию. Не создаём по ней вторую запись.
@@ -1025,7 +1037,7 @@ function dedupeVehicleSnapshots(records){
         if(!found&&rowType&&schema.genericAmountIndices.length){
           const genericValues=schema.genericAmountIndices.map(index=>({index,amount:parseNum(row[index])})).filter(x=>x.amount>0);
           if(genericValues.length===1){
-            records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,rowType,genericValues[0].amount,[...schema.fineAmountIndices,...schema.commissionAmountIndices,...schema.genericAmountIndices])});found++;
+            records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,rowType,genericValues[0].amount,[...schema.fineAmountIndices,...schema.commissionAmountIndices,...schema.genericAmountIndices],activeVehicle,i+1)});found++;
           }else if(genericValues.length>1)issues.push({rowNumber:i+1,reason:"Несколько общих суммовых столбцов — неоднозначно"});
         }
         if(!found&&row.some(x=>String(x??"").trim()))issues.push({rowNumber:i+1,reason:"В столбцах суммы штрафа и комиссии нет положительной суммы"});
@@ -1052,16 +1064,17 @@ function dedupeVehicleSnapshots(records){
         else if(candidates.length>1){issues.push({rowNumber:i+1,reason:"Несколько возможных сумм — невозможно выбрать безопасно"});return;}
       }
       if(!(amount>0)){issues.push({rowNumber:i+1,reason:"Сумма не определена"});return;}
-      records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,amount,cols)});
+      records.push({rowNumber:i+1,record:fineImportRecord(row,dateInfo,type,amount,cols,activeVehicle,i+1)});
     });
     if(!records.length){
       const header=schema.headerIndex>=0?rows[schema.headerIndex].map(x=>String(x??"").trim()).filter(Boolean).join(" | "):"заголовок не определён";
       const hints=issues.slice(0,4).map(x=>"строка "+x.rowNumber+": "+x.reason).join("; ");
       throw new Error("Не найдены строки с распознанной датой и суммой. Заголовки: "+header+". "+(hints?"Причины: "+hints+". ":"")+"Проверяются даты Excel, ДД.ММ.ГГГГ, ДД-ММ-ГГГГ и ГГГГ-ММ-ДД. База не изменена.");
     }
-    return {schema,records,issues};
+    return {schema,records,issues,discoveredVehicles:[...discoveredVehicles]};
   }
   function fineFingerprint(x){
+    if(x&&x.sourceKey)return JSON.stringify(["fine-source",String(x.sourceKey)]);
     // A report imported repeatedly under different selected vehicles duplicates
     // the same operation. The transaction identity is date/type/amount/full
     // normalized description; vehicle is assignment metadata, not identity.
@@ -1129,6 +1142,11 @@ function dedupeVehicleSnapshots(records){
     if(!pendingFineImport)return;
     const added=pendingFineImport.records.slice(),removals=pendingFineImport.removals||[],removeSet=new Set(removals);
     if(!added.length&&!removeSet.size){toast("Изменений нет.");return;}
+    const importedVehicles=[...new Set(added.map(x=>String(x.vehicle||"").trim()).filter(Boolean))];
+    for(const number of importedVehicles){
+      if(!VEHICLES.includes(number))VEHICLES.push(number);
+      if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"Не указана",type:"Самосвал",status:"Нет данных GPS",mileage:0});
+    }
     if(removeSet.size)db.fines=db.fines.filter(x=>!removeSet.has(x));
     for(const record of added)db.fines.push(record);
     save();pendingFineImport=null;$("commitFineImport").disabled=true;$("fineImportPreview").innerHTML="";
