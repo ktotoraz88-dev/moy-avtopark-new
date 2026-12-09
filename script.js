@@ -332,7 +332,7 @@ function dedupeVehicleSnapshots(records){
     $("fineStats").innerHTML=[cardStat("Штрафы · "+selectedFineVehicle,money(fines),vehicleFineOnly.length+" записей по машине","!"),cardStat("Комиссии · "+selectedFineVehicle,money(comm),vehicleCommissions.length+" записей по машине","₽"),cardStat("Всего записей",vehicleFines.length,"Штрафы "+vehicleFineOnly.length+" · комиссии "+vehicleCommissions.length,"▤")].join("");
     const income=revenueTotal();
     const expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+overheadTotal()+total(db.leasing,x=>x.amount)+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
-    $("financeStats").innerHTML=[cardStat("Доходы",money(income),"Поступления и оплата рейсов","↗"),cardStat("Расходы",money(expenses),"Включая документы и расчётную амортизацию","↘"),cardStat("Баланс",money(income-expenses),"Доходы минус учтённые расходы","=")].join("");
+    // Финансовые карточки выводятся отдельным безопасным рендерером ниже.
     renderFuelControl();
     renderVehicleCostsPage();
     $("reportTable").innerHTML=VEHICLES.map(v=>{
@@ -485,7 +485,7 @@ function dedupeVehicleSnapshots(records){
     for(const v of VEHICLES){const km=total(trips.filter(x=>x.vehicle===v),x=>Math.max(0,Number(x.mileage)||0)),amount=km*depreciationRate(v);if(amount>0)rows.push(["Амортизация (оценка)",v,qty(km)+" км × "+money(depreciationRate(v))+"/км",km,amount]);}
     rows.push(["Накладные расходы 15%","Все машины","15% от доходов за день","",dayIncome*OVERHEAD_RATE]);downloadCSV("otchet-"+date+".csv",rows);
   }
-  function renderFinanceBreakdown(){
+  function renderFinanceBreakdownUnsafe(){
     const cats=["Финансовые расходы","Топливо","Штрафы","Комиссии","Ремонты","Лизинг","Документы и прочее","Амортизация (расчёт)","Накладные 15%"];
     const vals={"Финансовые расходы":total(db.finance.filter(x=>x.type==="expense"),x=>x.amount),"Топливо":total(db.fuel,x=>x.amount),"Штрафы":total(db.fines.filter(x=>x.type==="fine"),x=>x.amount),"Комиссии":total(db.fines.filter(x=>x.type==="commission"),x=>x.amount),"Ремонты":total(db.repairs,x=>x.amount),"Лизинг":total(db.leasing,x=>x.amount),"Документы и прочее":total(db.vehicleCosts,x=>x.amount),"Амортизация (расчёт)":totalDepreciationAll(),"Накладные 15%":overheadTotal()};
     $("financeBreakdownCategories").innerHTML=cats.map(c=>'<tr><td>'+esc(c)+'</td><td><b>'+money(vals[c]||0)+'</b></td></tr>').join("")+'<tr><th>ИТОГО РАСХОДЫ</th><th>'+money(Object.values(vals).reduce((a,b)=>a+b,0))+'</th></tr>';
@@ -509,7 +509,42 @@ function dedupeVehicleSnapshots(records){
     $("financeBreakdownOperations").innerHTML=rows.map(x=>'<tr><td>'+dateRu(x[0])+'</td><td>'+esc(x[1])+'</td><td>'+esc(x[2])+'</td><td>'+esc(x[3])+'</td><td>'+money(x[4])+'</td></tr>').join("")||'<tr><td colspan="5">Расходных записей пока нет</td></tr>';
     $("financeBreakdownExport").onclick=()=>downloadCSV("finance-breakdown.csv",[["Дата","Машина","Раздел","Статья/описание","Сумма"],...rows]);
   }
-  function renderAll(){renderDashboard();renderFleet();renderTables();renderSummaries();renderFinanceBreakdown();renderFleetAlerts();renderMonthlyReport();renderReportRange();}
+  function renderFinanceStats(){
+    const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount)+total(db.trips,x=>x.amount);
+    const expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+overheadTotal()+total(db.leasing,x=>x.amount)+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
+    const el=$("financeStats");
+    if(el)el.innerHTML=[cardStat("Доходы",money(income),"Поступления и оплата рейсов","↗"),cardStat("Расходы",money(expenses),"Все учтённые расходы","↘"),cardStat("Баланс",money(income-expenses),"Доходы минус расходы","=")].join("");
+    const status=$("financeRenderStatus");
+    if(status)status.textContent="Данные загружены: "+db.finance.length+" финансовых операций, "+db.trips.length+" рейсов.";
+  }
+  function renderFinanceBreakdown(){
+    const status=$("financeRenderStatus");
+    try{
+      renderFinanceBreakdownUnsafe();
+      if(status)status.textContent="Финансы обновлены · операции, расходы и результат по машинам рассчитаны.";
+    }catch(e){
+      const message="Не удалось построить детализацию финансов: "+(e?.message||String(e));
+      if(status)status.textContent=message;
+      for(const id of ["financeBreakdownCategories","financeBreakdownVehicles","financeProfitVehicles","financeLossVehicles","financeBreakdownOperations"]){
+        const el=$(id);if(el)el.innerHTML='<tr><td colspan="12">'+esc(message)+'</td></tr>';
+      }
+      window.console?.error?.(message,e);
+    }
+  }
+  function safeRender(label,fn){
+    try{fn();}catch(e){const status=$("cloudStatus");if(status)status.textContent="Ошибка раздела "+label+": "+(e?.message||String(e));window.console?.error?.("Render "+label,e);}
+  }
+  function renderAll(){
+    safeRender("главная",renderDashboard);
+    safeRender("автопарк",renderFleet);
+    safeRender("таблицы",renderTables);
+    safeRender("сводки",renderSummaries);
+    safeRender("финансы",renderFinanceStats);
+    safeRender("детализация финансов",renderFinanceBreakdown);
+    safeRender("уведомления",renderFleetAlerts);
+    safeRender("месячный отчёт",renderMonthlyReport);
+    safeRender("отчёт",renderReportRange);
+  }
   window.updateFleetMileageFromGps = function(records){
     if(!Array.isArray(records)||!records.length)return 0;
     let changed=0;
