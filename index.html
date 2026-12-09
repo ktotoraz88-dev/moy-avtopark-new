@@ -63,13 +63,32 @@
         </div>
       </section>
       <section class="page" id="page-fuel">
-        <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для выбранной машины.</p></div></div>
-        age-fuel">
-        <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для выбранной машины.</p></div></div>
-        
-        <div class="stats-grid compact" id="fuelStats"></div><div class="panel"><div class="panel-head"><div><h3>Расходы на топливо за сегодня</h3><p>По внесённым заправкам семи самосвалов</p></div><span class="gps-updated" id="fuelTodayDate"></span></div><div class="stats-grid compact" id="fuelTodayStats"></div></div>age-fuel">
-        <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для выбранной машины.</p></div></div>
-        <div class="panel import-panel"><div class="form-grid"><label>Машина (если файл по одной карте)<select id="fuelVehicle"></select></label><label class="wide">Файл транзакций по топливным картам ППР<input type="file" id="fuelFile" accept=".xls,.xlsx"></label></div><div class="help">Можно загрузить один файл с одной картой (машину выберите в поле) или общий файл сразу по всем 7 картам — в нём машины определяются автоматически по номеру карты. Повторная загрузка не создаёт копии записей.</div><button class="btn btn-primary" id="importFuel">Проверить файл</button><div id="fuelImportMessage" class="message"></div><div id="fuelImportPreview" class="import-preview"></div><button class="btn btn-primary" id="commitFuelImport" disabled>Подтвердить добавление топлива</button></div><div class="panel" hidden><div class="panel-head"><div><h3>Операции по топливу — все машины</h3></div><button class="btn btn-ghost" data-export="fuel">Скачать CSV</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Топливо</th><th>Литры</th><th>Сумма</th><th>АЗС</th><th>Действие</th></tr></thead><tbody id="fuelTable"></tbody></table></div></div>
+        <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для одной машины или сразу для всех семи.</p></div></div>
+        <div class="stats-grid compact" id="fuelStats"></div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Расходы на топливо за сегодня</h3><p>По внесённым заправкам семи самосвалов</p></div><span class="gps-updated" id="fuelTodayDate"></span></div>
+          <div class="stats-grid compact" id="fuelTodayStats"></div>
+        </div>
+        <div class="panel import-panel">
+          <div class="form-grid">
+            <label>Машина (если файл по одной карте)<select id="fuelVehicle"></select></label>
+            <div class="wide">
+              <div class="help" style="margin-bottom:8px">Файл транзакций по топливным картам ППР (.xls, .xlsx)</div>
+              <input type="file" id="fuelFile" accept=".xls,.xlsx" style="position:absolute;width:1px;height:1px;opacity:0;overflow:hidden" />
+              <label class="btn btn-primary" for="fuelFile" style="display:inline-flex;align-items:center;cursor:pointer">Добавить файл</label>
+              <span id="fuelFileName" class="help" style="display:inline-block;margin-left:10px">Файл не выбран</span>
+            </div>
+          </div>
+          <div class="help">Один файл по одной карте — выберите машину вручную. Общий файл по всем 7 картам распределяется автоматически по номерам карт. Повторная загрузка не создаёт копии записей.</div>
+          <button class="btn btn-primary" id="importFuel">Проверить файл</button>
+          <div id="fuelImportMessage" class="message"></div>
+          <div id="fuelImportPreview" class="import-preview"></div>
+          <button class="btn btn-primary" id="commitFuelImport" disabled>Подтвердить добавление топлива</button>
+        </div>
+        <div class="panel" hidden>
+          <div class="panel-head"><div><h3>Операции по топливу — все машины</h3></div><button class="btn btn-ghost" data-export="fuel">Скачать CSV</button></div>
+          <div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Топливо</th><th>Литры</th><th>Сумма</th><th>АЗС</th><th>Действие</th></tr></thead><tbody id="fuelTable"></tbody></table></div>
+        </div>
       </section>
       <section class="page" id="page-fines">
         <div class="section-toolbar"><div><h2>Штрафы и комиссии</h2><p>Штрафы и комиссии учитываются отдельно.</p></div></div>
