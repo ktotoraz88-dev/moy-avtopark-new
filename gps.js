@@ -21,7 +21,8 @@ function drawMarkers(){
   valid.push(v);const marker=L.marker([Number(v.latitude),Number(v.longitude)]).addTo(layer);
   marker.bindPopup("<b>"+safe(v.vehicleNumber||v.name)+"</b><br>"+safe(v.time?new Date(v.time).toLocaleString("ru-RU"):"—")+"<br>Скорость: "+safe(v.speed??"—")+" км/ч");
  }}
- if(valid.length)map.fitBounds(L.latLngBounds(valid.map(v=>[Number(v.latitude),Number(v.longitude)])).pad(.18),{maxZoom:12});
+ if(selectedGpsVehicle&&valid.length){map.setView([Number(valid[0].latitude),Number(valid[0].longitude)],13);}
+ else if(valid.length)map.fitBounds(L.latLngBounds(valid.map(v=>[Number(v.latitude),Number(v.longitude)])).pad(.18),{maxZoom:12});
  else map.setView([55.75,37.61],4);
  setTimeout(()=>map&&map.invalidateSize(),100);
 }
@@ -95,7 +96,8 @@ const clearEventsButton=$("clearGpsEvents");
 if(clearEventsButton)clearEventsButton.addEventListener("click",()=>{localStorage.removeItem(GPS_EVENTS_KEY);renderGpsEvents();});
 renderGpsEvents();
 function renderRows(vehicles){
- $("gpsVehicleList").innerHTML=vehicles.map(v=>{
+ const visible=selectedGpsVehicle?vehicles.filter(v=>(v.vehicleNumber||v.name)===selectedGpsVehicle):vehicles;
+ $("gpsVehicleList").innerHTML=visible.map(v=>{
   const ok=v.available&&Number.isFinite(Number(v.latitude))&&Number.isFinite(Number(v.longitude));
   const speed=v.speed==null?null:Number(v.speed);
   const movement=!ok?"Нет связи GPS":!Number.isFinite(speed)?"Нет данных о скорости":speed>3?"Движется":"Стоит";
