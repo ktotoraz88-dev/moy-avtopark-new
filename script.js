@@ -36,6 +36,7 @@
   if (!db.monthlyMileage || typeof db.monthlyMileage !== "object") db.monthlyMileage={};
   if (!db.depreciationRates || typeof db.depreciationRates !== "object") db.depreciationRates={};
   if (!Array.isArray(db.maintenancePlans)) db.maintenancePlans=[];
+  if (!Array.isArray(db.tripTotals)) db.tripTotals=[];
   if (!Array.isArray(db.trips)) db.trips=[];
   if (!Array.isArray(db.leasing)) db.leasing=[];
   delete db.engineHours; db.vehicles.forEach(v=>{if(v&&typeof v==="object")delete v.engineHours;});
