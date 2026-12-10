@@ -204,7 +204,8 @@ function dedupeVehicleSnapshots(records){
   const OVERHEAD_RATE=0.15;
   function tripCityKey(city){return ({'Заинск':'zainsk','Альметьевск':'almetyevsk','Бугульма':'bugulma','Азнакаево':'aznakaevo'})[String(city||'').trim()]||'';}
   function tripRevenueForVehicle(vehicle){const locked=new Map((db.tripTotals||[]).map(x=>[String(x.period)+'|'+String(x.city),Number(x.amount)||0]));let sum=0;const covered=new Set();for(const [key,amount] of locked){const [period,cityKey]=key.split('|'),city=Object.keys({'Заинск':'zainsk','Альметьевск':'almetyevsk','Бугульма':'bugulma','Азнакаево':'aznakaevo'}).find(name=>tripCityKey(name)===cityKey);if(!city)continue;const group=db.trips.filter(x=>x.city===city&&String(x.date||'').slice(0,7)===period),base=total(group,x=>x.amount),mine=total(group.filter(x=>x.vehicle===vehicle),x=>x.amount);if(base>0)sum+=amount*mine/base;covered.add(period+'|'+city);}sum+=total(db.trips.filter(x=>x.vehicle===vehicle&&!covered.has(String(x.date||'').slice(0,7)+'|'+String(x.city||''))),x=>x.amount);return sum;}
-  function revenueTotal(){const locked=new Set((db.tripTotals||[]).map(x=>String(x.period)+'|'+String(x.city)));const imported=total(db.trips.filter(x=>!locked.has(String(x.date||'').slice(0,7)+'|'+String(x.city||''))),x=>x.amount);return total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+imported+total(db.tripTotals||[],x=>x.amount);}
+  function tripRevenueTotal(){const locked=new Set((db.tripTotals||[]).map(x=>String(x.period)+'|'+String(x.city)));const imported=total(db.trips.filter(x=>!locked.has(String(x.date||'').slice(0,7)+'|'+String(x.city||''))),x=>x.amount);return imported+total(db.tripTotals||[],x=>x.amount);}
+  function revenueTotal(){return total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+tripRevenueTotal();}
   function overheadTotal(){return revenueTotal()*OVERHEAD_RATE;}
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
   function sumVehicleCosts(v){return total(db.vehicleCosts.filter(x=>x.vehicle===v),x=>x.amount);}
@@ -307,7 +308,7 @@ function dedupeVehicleSnapshots(records){
     $("maintenanceTable").innerHTML=db.maintenancePlans.map((p,i)=>{const mileage=Number(db.vehicles.find(v=>v.number===p.vehicle)?.mileage)||0,due=Number(p.lastKm)+Number(p.intervalKm),left=due-mileage,state=mileage<=0?"Нет пробега":left<=0?"Просрочено":left<=500?"Скоро":"В норме";return '<tr><td>'+esc(p.vehicle)+'</td><td>'+esc(p.title)+'</td><td>'+qty(due)+'</td><td>'+ (mileage>0?qty(left):"—")+'</td><td>'+state+'</td><td><button class="text-btn" data-delete-maintenance="'+i+'">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="6">График ТО ещё не задан</td></tr>';
     const tripDriver=$("tripDriver"),selectedTripDriver=tripDriver?.value||"";if(tripDriver){const names=[...new Set(db.drivers.map(d=>String(d.name||"").trim()).filter(Boolean))];tripDriver.innerHTML='<option value="">Не выбран</option>'+names.map(n=>'<option value="'+esc(n)+'">'+esc(n)+'</option>').join("");if(names.includes(selectedTripDriver))tripDriver.value=selectedTripDriver;}
     $("tripTable").innerHTML=db.trips.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr data-trip-row="${esc(x.id)}"><td>${dateRu(x.date)}</td><td><b>${esc(x.vehicle)}</b></td><td>${esc(x.driver||"—")}</td><td>${esc(x.from||"—")}</td><td>${x.quantityUnit==="hours"?qty(Number(x.hours)||0)+" ч":qty(Number(x.mileage)||0)}</td><td>${money(x.amount)}</td><td><button class="text-btn" data-delete-trip="${esc(x.id)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Рейсов пока нет. Добавьте первый рейс выше.</td></tr>';
-    $("tripStats").innerHTML=[cardStat("Всего рейсов",db.trips.length,"Все внесённые поездки","⇄"),cardStat("КМ за все рейсы",qty(total(db.trips,x=>x.mileage))+" км","Общий пробег по внесённым рейсам","↗"),cardStat("Общий доход от рейсов",money(total(db.trips,x=>x.amount)),"Сумма оплаты за все внесённые рейсы","₽")].join("");
+    $("tripStats").innerHTML=[cardStat("Всего рейсов",db.trips.length,"Все внесённые поездки","⇄"),cardStat("КМ за все рейсы",qty(total(db.trips,x=>x.mileage))+" км","Общий пробег по внесённым рейсам","↗"),cardStat("Общий доход от рейсов",money(tripRevenueTotal()),"Городские итоги + рейсы без ручного итога, без двойного учёта","₽")].join("");
     const cityNames=["Альметьевск","Заинск","Бугульма","Азнакаево"];
     $("tripCityStats").innerHTML=cityNames.map(city=>cardStat(city,money(total(db.trips.filter(x=>x.city===city),x=>x.amount)),db.trips.filter(x=>x.city===city).length+" записей из Excel","▦")).join("");
   }
@@ -689,10 +690,12 @@ function dedupeVehicleSnapshots(records){
     const period=$("tripTotalsMonth").value;
     if(!/^\d{4}-\d{2}$/.test(period)){toast("Выберите месяц.");return;}
     const entries=[["zainsk","tripTotalZainsk"],["almetyevsk","tripTotalAlmetyevsk"],["bugulma","tripTotalBugulma"],["aznakaevo","tripTotalAznakaevo"]];
-    let changed=0;
-    for(const [city,id] of entries){const raw=$(id).value.trim();db.tripTotals=db.tripTotals.filter(x=>!(x.period===period&&x.city===city));if(raw==="")continue;const amount=parseNum(raw);if(!Number.isFinite(amount)||amount<0){toast("Проверь суммы: отрицательные значения недопустимы.");return;}db.tripTotals.push({id:crypto.randomUUID(),period,city,amount});changed++;}
-    if(!changed){toast("Введи хотя бы один городской итог.");return;}
-    save();$("tripTotalsMessage").textContent="Сохранено. По каждому заполненному городу итог заменяет сумму его импортированных рейсов за этот месяц; остальные города считаются по реестрам.";toast("Итоги рейсов сохранены.");
+    const values=[];
+    for(const [city,id] of entries){const raw=$(id).value.trim();if(raw==="")continue;const amount=parseNum(raw);if(!Number.isFinite(amount)||amount<0){toast("Проверь суммы: отрицательные значения недопустимы.");return;}values.push({id:crypto.randomUUID(),period,city,amount});}
+    db.tripTotals=(db.tripTotals||[]).filter(x=>x.period!==period).concat(values);
+    save();
+    if(values.length){$("tripTotalsMessage").textContent="Сохранено. По каждому заполненному городу итог заменяет сумму его импортированных рейсов за этот месяц; остальные города считаются по реестрам.";toast("Итоги рейсов сохранены.");}
+    else{$("tripTotalsMessage").textContent="Городские итоги за "+period+" удалены. Импортированные рейсы снова учитываются по своим записям.";toast("Городские итоги удалены; импортированные рейсы сохранены.");}
   };
   $("addTrip").onclick=()=>{
     const fromDate=$("tripDate").value||todayISO(),toDate=$("tripDateTo").value||fromDate,vehicle=$("tripVehicle").value,driver=$("tripDriver").value,place=$("tripFrom").value.trim(),unit=$("tripQuantityUnit").value,count=Math.max(1,Math.min(500,Math.floor(Number($("tripCount").value)||1))),quantity=Number($("tripQuantity").value||0),amount=Number($("tripAmount").value||0);
