@@ -801,6 +801,17 @@ function dedupeVehicleSnapshots(records){
     for(const city of expected){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[city],{header:1,defval:"",raw:true});
       const reportTitle=String(rows[0]?.[0]||"").trim();
+      // Доход берём только из явно подписанного столбца «Стоимость с НДС».
+      // Не угадываем индекс и не рассчитываем НДС из других колонок.
+      const amountHeaderRow=rows.slice(0,10).find(row=>(row||[]).some(cell=>{
+        const h=String(cell??"").toLowerCase().replace(/ё/g,"е").replace(/\\u00a0/g," ").replace(/\\s+/g," ").trim();
+        return /стоимост.*с ндс|с ндс.*стоимост/.test(h);
+      }));
+      const grossIndex=amountHeaderRow?(amountHeaderRow||[]).findIndex(cell=>{
+        const h=String(cell??"").toLowerCase().replace(/ё/g,"е").replace(/\\u00a0/g," ").replace(/\\s+/g," ").trim();
+        return /стоимост.*с ндс|с ндс.*стоимост/.test(h);
+      }):-1;
+      if(grossIndex<0)throw new Error("На вкладке «"+city+"» не найден столбец «Стоимость с НДС». Импорт остановлен, данные не изменены.");
       // Итоговая строка может находиться ниже/выше ожидаемой области,
       // а подпись и сумма могут быть разнесены по разным ячейкам.
       let registerTotalRow=-1;
@@ -811,7 +822,7 @@ function dedupeVehicleSnapshots(records){
       }
       if(registerTotalRow>=0){
         const totalRow=rows[registerTotalRow]||[];
-        let totalGross=parseNum(totalRow[21]);
+        let totalGross=parseNum(totalRow[grossIndex]);
         if(!(totalGross>0)){
           for(let j=totalRow.length-1;j>=0;j--){
             const candidate=parseNum(totalRow[j]);
@@ -832,10 +843,7 @@ function dedupeVehicleSnapshots(records){
         const rowDate=parseDateCell(row[3])||lastDate;
         if(rowDate)lastDate=rowDate;
         const tonnes=parseNum(row[16]),distance=parseNum(row[17]),rate=parseNum(row[19]);
-        let net=parseNum(row[20]),gross=parseNum(row[21]);
-        if(!(net>0)&&tonnes>0&&rate>0)net=tonnes*rate;
-        if(!(gross>0)&&net>0)gross=net*1.22;
-        if(!(net>0)&&gross>0)net=gross/1.22;
+        const net=parseNum(row[20]),gross=parseNum(row[grossIndex]);
         if(!(tonnes>0)||!(distance>0)||!(gross>0))continue;
         if(!vehicle){issues.push({city,row:i+1,reason:"Не удалось сопоставить госномер: "+(plateRaw||"пусто")});continue;}
         if(!rowDate){issues.push({city,row:i+1,reason:"Не указана дата и её нельзя взять из предыдущей строки"});continue;}
