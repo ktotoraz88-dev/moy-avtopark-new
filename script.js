@@ -772,7 +772,6 @@ function dedupeVehicleSnapshots(records){
     for(const city of expected){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[city],{header:1,defval:"",raw:true});
       const reportTitle=String(rows[0]?.[0]||"").trim();
-      let lastDate="",lastPlate="";
       // Итоговая строка может находиться ниже/выше ожидаемой области,
       // а подпись и сумма могут быть разнесены по разным ячейкам.
       let registerTotalRow=-1;
