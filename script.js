@@ -843,17 +843,17 @@ function dedupeVehicleSnapshots(records){
         const rowDate=parseDateCell(row[3])||lastDate;
         if(rowDate)lastDate=rowDate;
         const tonnes=parseNum(row[16]),distance=parseNum(row[17]),rate=parseNum(row[19]);
-        const net=parseNum(row[20]),gross=parseNum(row[grossIndex]);
-        if(!(tonnes>0)||!(distance>0)||!(gross>0))continue;
+        const net=parseNum(row[20]);
+        if(!(tonnes>0)||!(distance>0)||!(net>0))continue;
         if(!vehicle){issues.push({city,row:i+1,reason:"Не удалось сопоставить госномер: "+(plateRaw||"пусто")});continue;}
         if(!rowDate){issues.push({city,row:i+1,reason:"Не указана дата и её нельзя взять из предыдущей строки"});continue;}
         const orderCell=String(row[1]??"").trim(),ttnCell=String(row[13]??"").trim();const orderNo=orderCell||(ttnCell&&ttnCell!=="0"?ttnCell:"");
         const sourceKey=city+"|"+reportTitle+"|"+(orderNo?"order:"+orderNo:"row:"+(i+1));
         const loading=String(row[11]||"").trim(),unloading=String(row[12]||"").trim();
         const driver=String(row[23]||"").trim();
-        const record={id:tripExcelId(sourceKey),sourceKey,source:"excel-register",city,date:rowDate,vehicle,driver,from:[loading,unloading].filter(Boolean).join(" → ")||"—",mileage:distance,amount:gross,amountNet:net,tonnes,distance,rate,objectCode:String(row[14]||""),cargo:String(row[15]||""),orderNo,loading,unloading};
+        const record={id:tripExcelId(sourceKey),sourceKey,source:"excel-register",city,date:rowDate,vehicle,driver,from:[loading,unloading].filter(Boolean).join(" → ")||"—",mileage:distance,amount:net,amountNet:net,tonnes,distance,rate,objectCode:String(row[14]||""),cargo:String(row[15]||""),orderNo,loading,unloading};
         records.push({rowNumber:i+1,record});
-        cityTotals[city]=(cityTotals[city]||0)+gross;
+        cityTotals[city]=(cityTotals[city]||0)+net;
       }
     }
     if(!records.length)throw new Error("Не найдено ни одной строки с количеством, расстоянием и суммой. Проверьте, что загружен исходный реестр.");
@@ -900,17 +900,16 @@ function dedupeVehicleSnapshots(records){
         const rowDate=parseDateCell(row[3])||lastDate;if(rowDate)lastDate=rowDate;
         const workHours=parseNum(row[14]),workRate=parseNum(row[15]),workAmount=parseNum(row[16]);
         const waitingHours=parseNum(row[17]),waitingRate=parseNum(row[18]),waitingAmount=parseNum(row[19]),gpsHours=parseNum(row[20]);
-        let net=parseNum(row[21]),gross=parseNum(row[22]);
+        let net=parseNum(row[21]);
         if(!(net>0))net=workAmount+waitingAmount;
-        if(!(gross>0)&&net>0)gross=net*1.22;
-        if(!(net>0)&&gross>0)net=gross/1.22;
+        const gross=net;
         const hours=gpsHours>0?gpsHours:workHours+waitingHours;
         if(!(gross>0)||!(hours>0))continue;
         if(!vehicle){issues.push({city,row:i+1,reason:"Не удалось сопоставить госномер: "+(plateRaw||"пусто")});continue;}
         if(!rowDate){issues.push({city,row:i+1,reason:"Нет даты в строке и предыдущей записи"});continue;}
         const driver=String(row[25]||"").trim(),loading=String(row[12]||"").trim(),unloading=String(row[13]||"").trim();
         const sourceKey="hourly|"+city+"|"+reportTitle+"|"+(i+1)+"|"+plateKey;
-        const record={id:tripExcelId(sourceKey),sourceKey,source:"excel-hourly-register",quantityUnit:"hours",city,date:rowDate,vehicle,driver,from:[loading,unloading].filter(Boolean).join(" → ")||"—",mileage:0,hours,workHours,workRate,workAmount,waitingHours,waitingRate,waitingAmount,gpsHours,amount:Math.round(gross*100)/100,amountNet:Math.round(net*100)/100,objectCode:String(row[23]||""),shift:String(row[24]||""),orderNo:String(row[1]||"")};
+        const record={id:tripExcelId(sourceKey),sourceKey,source:"excel-hourly-register",quantityUnit:"hours",city,date:rowDate,vehicle,driver,from:[loading,unloading].filter(Boolean).join(" → ")||"—",mileage:0,hours,workHours,workRate,workAmount,waitingHours,waitingRate,waitingAmount,gpsHours,amount:Math.round(net*100)/100,amountNet:Math.round(net*100)/100,objectCode:String(row[23]||""),shift:String(row[24]||""),orderNo:String(row[1]||"")};
         records.push({rowNumber:i+1,record});cityTotals[city]=(cityTotals[city]||0)+gross;cityCounts[city]=(cityCounts[city]||0)+1;
       }
     }
