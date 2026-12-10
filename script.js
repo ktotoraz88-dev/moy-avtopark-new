@@ -717,20 +717,23 @@ function dedupeVehicleSnapshots(records){
   
   $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
   $("addVehicle").onclick=()=>{
-    const number=prompt("Введите название или номер новой машины (например, Бульдозер-1):");
+    const number=prompt("Номер техники (госномер или внутренний номер):");
     if(!number||!number.trim())return;
-    const name=number.trim();
-    if(VEHICLES.some(v=>v.toLocaleLowerCase("ru-RU")===name.toLocaleLowerCase("ru-RU"))){toast("Такая машина уже есть в автопарке.");return;}
-    const type=prompt("Укажите тип техники: Самосвал, Бульдозер или Экскаватор","Бульдозер");
+    const key=number.trim();
+    if(VEHICLES.some(v=>v.toLocaleLowerCase("ru-RU")===key.toLocaleLowerCase("ru-RU"))){toast("Техника с таким номером уже есть в автопарке.");return;}
+    const name=prompt("Название техники (например, Бульдозер на карьере):");
+    if(!name||!name.trim())return;
+    const type=prompt("Тип техники: Самосвал, Бульдозер, Экскаватор, Кран, Погрузчик, Трактор, Грейдер или Другая техника","Бульдозер");
     if(!type)return;
+    const allowed=["самосвал","бульдозер","экскаватор","кран","погрузчик","трактор","грейдер","другая техника"];
     const normalizedType=type.trim().toLocaleLowerCase("ru-RU");
-    const allowed=["самосвал","бульдозер","экскаватор"];
-    if(!allowed.includes(normalizedType)){toast("Выбери тип: самосвал, бульдозер или экскаватор.");return;}
-    const brand=prompt("Марка / модель (необязательно):","")||"";
-    const vehicle={number:name,brand:brand.trim()||"Техника",type:normalizedType[0].toLocaleUpperCase("ru-RU")+normalizedType.slice(1),status:"Нет данных GPS",mileage:0,custom:true};
-    db.vehicles.push(vehicle);VEHICLES.push(name);selectedVehicle=name;
+    if(!allowed.includes(normalizedType)){toast("Укажите один из предложенных типов техники.");return;}
+    const brand=prompt("Марка и модель (необязательно):","")||"";
+    const serialNumber=prompt("Заводской / инвентарный номер (необязательно):","")||"";
+    const vehicle={number:key,name:name.trim(),brand:brand.trim(),serialNumber:serialNumber.trim(),type:normalizedType.split(" ").map(part=>part.charAt(0).toLocaleUpperCase("ru-RU")+part.slice(1)).join(" "),status:"Нет данных GPS",mileage:0,custom:true};
+    db.vehicles.push(vehicle);VEHICLES.push(key);selectedVehicle=key;
     options("fuelVehicle");options("fineVehicle");options("tripVehicle");options("driverVehicle");options("maintenanceVehicle");
-    save();renderAll();toast("Машина добавлена в автопарк.");
+    save();renderAll();toast("Техника добавлена в автопарк.");
   };
   function parseNum(x){
     if(typeof x==="number")return Number.isFinite(x)?x:0;
