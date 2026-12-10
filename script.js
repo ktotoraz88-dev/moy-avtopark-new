@@ -856,7 +856,7 @@ function dedupeVehicleSnapshots(records){
       for(let i=5;i<rows.length;i++){
         const row=rows[i]||[];
         const first=String(row[0]??"").trim();
-        if(i===registerTotalRow||/итого/i.test(first))continue;
+        if(i===registerTotalRow||(row||[]).some(cell=>/итого/i.test(String(cell??""))))continue;
         const plateRaw=String(row[4]||lastPlate||"").trim();
         if(plateRaw)lastPlate=plateRaw;
         const plateKey=plateRaw.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"");
@@ -913,7 +913,7 @@ function dedupeVehicleSnapshots(records){
       let lastDate="",lastPlate="";
       for(let i=7;i<rows.length;i++){
         const row=rows[i]||[],first=String(row[0]??"").trim();
-        if(i===registerTotalRow||/итого/i.test(first))continue;
+        if(i===registerTotalRow||(row||[]).some(cell=>/итого/i.test(String(cell??""))))continue;
         const plateRaw=String(row[5]||lastPlate||"").trim();
         if(plateRaw)lastPlate=plateRaw;
         const plateKey=plateRaw.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"");
@@ -965,7 +965,7 @@ function dedupeVehicleSnapshots(records){
       else if(["date","vehicle","driver","from","mileage","amount","amountNet","tonnes","objectCode","cargo"].some(k=>String(old[k]??"")!==String(item.record[k]??"")))updates.push(item);
     }
     const root=$("tripExcelPreview");
-    let html='<div class="import-preview-summary"><b>Предпросмотр реестра. Данные пока не сохранены.</b><p>Распознано рейсов: '+analysis.records.length+'. Новых: '+additions.length+'. Обновятся по тому же заказу: '+updates.length+'. Пропущено с замечаниями: '+analysis.issues.length+'.</p><p>Доход берётся из столбца «Стоимость с НДС»; если в файле он пустой, рассчитывается как стоимость без НДС × 1,22.</p>';
+    let html='<div class="import-preview-summary"><b>Предпросмотр реестра. Данные пока не сохранены.</b><p>Распознано рейсов: '+analysis.records.length+'. Новых: '+additions.length+'. Обновятся по тому же заказу: '+updates.length+'. Пропущено с замечаниями: '+analysis.issues.length+'.</p><p>Сумма рейса берётся из значения реестра без повторного начисления НДС.</p>';
     html+='<p>'+Object.entries(analysis.cityTotals).map(([city,sum])=>esc(city)+': <b>'+money(sum)+'</b>').join(" · ")+'</p>';
     const mismatches=analysis.totalChecks.filter(x=>x.register!=null&&Math.abs(x.delta)>0.02);
     const missingTotals=analysis.totalChecks.filter(x=>x.register==null);
