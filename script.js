@@ -768,7 +768,7 @@ function dedupeVehicleSnapshots(records){
     const expected=["Заинск","Альметьевск","Бугульма","Азнакаево"];
     const missing=expected.filter(name=>!wb.SheetNames.includes(name));
     if(missing.length)throw new Error("В файле не найдены вкладки: "+missing.join(", ")+". Нужен реестр с четырьмя городами.");
-    const records=[],issues=[],cityTotals={};
+    const records=[],issues=[],cityTotals={},cityRegisterTotals={};
     for(const city of expected){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[city],{header:1,defval:"",raw:true});
       const reportTitle=String(rows[0]?.[0]||"").trim();
@@ -776,6 +776,12 @@ function dedupeVehicleSnapshots(records){
       for(let i=5;i<rows.length;i++){
         const row=rows[i]||[];
         const first=String(row[0]??"").trim();
+        const totalLabel=row.map(x=>String(x??"").trim()).find(x=>/итого.*ндс|ндс.*итого/i.test(x));
+        if(totalLabel){
+          const totalGross=parseNum(row[21]);
+          if(totalGross>0)cityRegisterTotals[city]=totalGross;
+          continue;
+        }
         if(/итого/i.test(first))continue;
         const plateRaw=String(row[4]||lastPlate||"").trim();
         if(plateRaw)lastPlate=plateRaw;
@@ -801,7 +807,8 @@ function dedupeVehicleSnapshots(records){
       }
     }
     if(!records.length)throw new Error("Не найдено ни одной строки с количеством, расстоянием и суммой. Проверьте, что загружен исходный реестр.");
-    return {records,issues,cityTotals,sheets:expected.length};
+    const totalChecks=expected.map(city=>({city,imported:cityTotals[city]||0,register:cityRegisterTotals[city]??null,delta:cityRegisterTotals[city]==null?null:(cityTotals[city]||0)-cityRegisterTotals[city]}));
+    return {records,issues,cityTotals,cityRegisterTotals,totalChecks,sheets:expected.length};
   }
 
   async function analyseHourlyExcel(file){
@@ -875,9 +882,10 @@ function dedupeVehicleSnapshots(records){
     if(analysis.records.length>15)html+='<p class="help">Показаны первые 15 строк из '+analysis.records.length+'.</p>';
     if(analysis.issues.length)html+='<p class="help">Замечания: '+analysis.issues.slice(0,8).map(x=>esc(x.city)+', строка '+x.row+": "+esc(x.reason)).join("; ")+'</p>';
     root.innerHTML=html;
-    $("commitTripExcel").disabled=additions.length===0&&updates.length===0;
+    const totalsMismatch=analysis.totalChecks?.some(x=>x.register!=null&&Math.abs(x.delta)>0.02);
+    $("commitTripExcel").disabled=totalsMismatch||(additions.length===0&&updates.length===0);
     $("tripExcelMessage").className="message";
-    $("tripExcelMessage").textContent="Проверь суммы и города. Импорт начнётся только после нажатия кнопки подтверждения.";
+    $("tripExcelMessage").textContent=totalsMismatch?"Импорт заблокирован до устранения расхождения с итогами Excel.":"Проверь суммы и города. Импорт начнётся только после нажатия кнопки подтверждения.";
     pendingTripExcel={additions,updates,analysis};
   }
   $("previewTripExcel").onclick=async()=>{
