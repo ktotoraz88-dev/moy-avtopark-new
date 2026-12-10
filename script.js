@@ -14,7 +14,7 @@
   const qty = n => new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(n)||0);
   const todayISO = () => new Date().toISOString().slice(0,10);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-  const blank = () => ({vehicles:VEHICLES.map(number=>({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0})),fuel:[],fines:[],finance:[],drivers:[],repairs:[],trips:[],leasing:[],vehicleCosts:[],maintenancePlans:[],fuelNorms:{},monthlyMileage:{},depreciationRates:{}});
+  const blank = () => ({vehicles:VEHICLES.map(number=>({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0})),fuel:[],fines:[],finance:[],drivers:[],repairs:[],trips:[],tripTotals:[],leasing:[],vehicleCosts:[],maintenancePlans:[],fuelNorms:{},monthlyMileage:{},depreciationRates:{}});
   let db;
   try { db = JSON.parse(localStorage.getItem(KEY) || "null") || blank(); } catch { db = blank(); }
   const LEGACY_VEHICLE_NAMES = {"СА-01":"М232ОТ716","СА-02":"М243ОТ716","СА-03":"М852ОХ716","СА-04":"М874ОХ716","СА-05":"М903ОХ716","СА-06":"Х033ТЕ716","СА-07":"Х561ТВ716"};
@@ -31,7 +31,7 @@
     return value;
   }
   migrateVehicleNames(db);
-  for (const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips","leasing","vehicleCosts","maintenancePlans"]) if (!Array.isArray(db[k])) db[k]=[];
+  for (const k of ["vehicles","fuel","fines","finance","drivers","repairs","trips","tripTotals","leasing","vehicleCosts","maintenancePlans"]) if (!Array.isArray(db[k])) db[k]=[];
   if (!db.fuelNorms || typeof db.fuelNorms !== "object") db.fuelNorms={};
   if (!db.monthlyMileage || typeof db.monthlyMileage !== "object") db.monthlyMileage={};
   if (!db.depreciationRates || typeof db.depreciationRates !== "object") db.depreciationRates={};
@@ -201,7 +201,7 @@ function dedupeVehicleSnapshots(records){
   function sumRepair(v){return total(vRepairs(v),x=>x.amount);}
   function sumFin(v,type){return total(vFinance(v,type),x=>x.amount);}
   const OVERHEAD_RATE=0.15;
-  function revenueTotal(){return total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+total(db.trips,x=>x.amount);}
+  function revenueTotal(){const lockedMonths=new Set((db.tripTotals||[]).map(x=>String(x.period||'').slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x)));const imported=total(db.trips.filter(x=>!lockedMonths.has(String(x.date||'').slice(0,7))),x=>x.amount);return total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+imported+total(db.tripTotals||[],x=>x.amount);}
   function overheadTotal(){return revenueTotal()*OVERHEAD_RATE;}
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
   function sumVehicleCosts(v){return total(db.vehicleCosts.filter(x=>x.vehicle===v),x=>x.amount);}
@@ -282,6 +282,16 @@ function dedupeVehicleSnapshots(records){
     $("vehicleFineGo").onclick=()=>{navigate("fines");$("fineVehicle").value=v;};
     $("vehicleDetail").insertAdjacentHTML("beforeend",'<div class="panel manual-panel" style="margin-top:16px"><h3>Зарплата водителя · '+v+'</h3><div class="form-grid"><label>Дата выплаты<input type="date" id="fleetSalaryDate" value="'+todayISO()+'"></label><label>Сумма, ₽<input type="number" min="0.01" step="0.01" id="fleetSalaryAmount" placeholder="Введите сумму"></label><label>Водитель / комментарий<input id="fleetSalaryDriver" placeholder="ФИО водителя"></label></div><button class="btn btn-primary" id="fleetAddSalary">Учесть зарплату как расход</button><p class="help">Сохранение добавит расход в финансы этой машины и сразу пересчитает финансовый результат.</p></div>');
     $("fleetAddSalary").onclick=()=>{const amount=parseNum($("fleetSalaryAmount").value);if(amount<=0){toast("Введите сумму зарплаты больше нуля.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:v,type:"expense",category:"Зарплата водителя",amount,date:$("fleetSalaryDate").value||todayISO(),description:$("fleetSalaryDriver").value.trim()||"Выплата зарплаты водителю"});save();toast("Зарплата "+money(amount)+" учтена как расход.");};
+  }
+
+  function renderTripTotals(){
+    const month=$("tripTotalsMonth");if(!month)return;
+    if(!month.value)month.value=new Date().toISOString().slice(0,7);
+    const ids={zainsk:"tripTotalZainsk",almetyevsk:"tripTotalAlmetyevsk",bugulma:"tripTotalBugulma",aznakaevo:"tripTotalAznakaevo"};
+    const current=(db.tripTotals||[]).filter(x=>x.period===month.value);
+    for(const [city,id] of Object.entries(ids)){const item=current.find(x=>x.city===city);$(id).value=item?Number(item.amount):"";}
+    const periods=[...new Set((db.tripTotals||[]).map(x=>x.period))].sort().reverse();
+    $("tripTotalsTable").innerHTML=periods.map(period=>{const items=db.tripTotals.filter(x=>x.period===period),v=Object.fromEntries(items.map(x=>[x.city,Number(x.amount)||0]));return '<tr><td>'+esc(period)+'</td><td>'+money(v.zainsk||0)+'</td><td>'+money(v.almetyevsk||0)+'</td><td>'+money(v.bugulma||0)+'</td><td>'+money(v.aznakaevo||0)+'</td><td><b>'+money(total(items,x=>x.amount))+'</b></td><td><button class="text-btn" data-delete-trip-total="'+esc(period)+'">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="7">Итоги пока не внесены</td></tr>';
   }
   function renderTables(){
     $("fuelTable").innerHTML=db.fuel.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.product||"ДТ")}</td><td>${qty(x.quantity)} л</td><td>${money(x.amount)}</td><td>${esc(x.station||"—")}</td><td><button class="text-btn" data-delete-record="fuel" data-record-index="${db.fuel.indexOf(x)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Пока нет записей</td></tr>';
@@ -583,6 +593,7 @@ function dedupeVehicleSnapshots(records){
     safeRender("главная",renderDashboard);
     safeRender("автопарк",renderFleet);
     safeRender("таблицы",renderTables);
+    safeRender("итоги рейсов",renderTripTotals);
     safeRender("сводки",renderSummaries);
     safeRender("финансы",renderFinanceStats);
     safeRender("детализация финансов",renderFinanceBreakdown);
@@ -621,7 +632,7 @@ function dedupeVehicleSnapshots(records){
   };
   function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",leasing:"Лизинг","vehicle-costs":"Документы и амортизация",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
-  document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const m=e.target.closest("[data-delete-maintenance]");if(m){db.maintenancePlans.splice(Number(m.dataset.deleteMaintenance),1);save();}const d=e.target.closest("[data-delete-driver]");if(d){const removed=db.drivers[Number(d.dataset.deleteDriver)];if(removed){const v=db.vehicles.find(x=>x.number===removed.vehicle);if(v&&v.assignedDriver===removed.name)delete v.assignedDriver;}db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const rec=e.target.closest("[data-delete-record]");if(rec){const kind=rec.dataset.deleteRecord,index=Number(rec.dataset.recordIndex);if(["fuel","fines","finance","repairs","leasing","vehicleCosts"].includes(kind)&&Number.isInteger(index)&&index>=0&&index<db[kind].length){if(window.confirm("Удалить эту запись?")){db[kind].splice(index,1);save();toast("Запись удалена.");}}}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}});
+  document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}const m=e.target.closest("[data-delete-maintenance]");if(m){db.maintenancePlans.splice(Number(m.dataset.deleteMaintenance),1);save();}const d=e.target.closest("[data-delete-driver]");if(d){const removed=db.drivers[Number(d.dataset.deleteDriver)];if(removed){const v=db.vehicles.find(x=>x.number===removed.vehicle);if(v&&v.assignedDriver===removed.name)delete v.assignedDriver;}db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const rec=e.target.closest("[data-delete-record]");if(rec){const kind=rec.dataset.deleteRecord,index=Number(rec.dataset.recordIndex);if(["fuel","fines","finance","repairs","leasing","vehicleCosts"].includes(kind)&&Number.isInteger(index)&&index>=0&&index<db[kind].length){if(window.confirm("Удалить эту запись?")){db[kind].splice(index,1);save();toast("Запись удалена.");}}}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}const tt=e.target.closest("[data-delete-trip-total]");if(tt&&window.confirm("Удалить итоги рейсов за "+tt.dataset.deleteTrip+"?")){db.tripTotals=db.tripTotals.filter(x=>x.period!==tt.dataset.deleteTrip);save();}});
 
   function bulkDeleteMatches(record, vehicle, period, dateValue){
     if(record.vehicle!==vehicle)return false;
@@ -669,6 +680,16 @@ function dedupeVehicleSnapshots(records){
   });
 
   $("menuToggle").onclick=()=>$("sidebar").classList.toggle("open");
+
+  $("tripTotalsMonth").addEventListener("change",renderTripTotals);
+  $("saveTripTotals").onclick=()=>{
+    const period=$("tripTotalsMonth").value;
+    if(!/^\d{4}-\d{2}$/.test(period)){toast("Выберите месяц.");return;}
+    const entries=[["zainsk","tripTotalZainsk"],["almetyevsk","tripTotalAlmetyevsk"],["bugulma","tripTotalBugulma"],["aznakaevo","tripTotalAznakaevo"]].filter(([,id])=>$(id).value.trim()!=="");
+    if(!entries.length){toast("Введите хотя бы один итог.");return;}
+    for(const [city,id] of entries){const amount=parseNum($(id).value);if(!Number.isFinite(amount)||amount<0){toast("Сумма не может быть отрицательной.");return;}db.tripTotals=db.tripTotals.filter(x=>!(x.period===period&&x.city===city));db.tripTotals.push({id:crypto.randomUUID(),period,city,amount});}
+    save();$("tripTotalsMessage").textContent="Сохранено. За этот месяц общий доход рейсов считается по введённым итогам городов, а не по отдельным строкам импортированного реестра.";toast("Итоги рейсов сохранены.");
+  };
   $("addTrip").onclick=()=>{
     const fromDate=$("tripDate").value||todayISO(),toDate=$("tripDateTo").value||fromDate,vehicle=$("tripVehicle").value,driver=$("tripDriver").value,place=$("tripFrom").value.trim(),unit=$("tripQuantityUnit").value,count=Math.max(1,Math.min(500,Math.floor(Number($("tripCount").value)||1))),quantity=Number($("tripQuantity").value||0),amount=Number($("tripAmount").value||0);
     if(!vehicle||!place){$("tripMessage").textContent="Укажите машину и место проведения / пункт.";return;}
