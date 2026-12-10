@@ -25,7 +25,7 @@
         <button class="nav-link" data-page="drivers"><span>♙</span> Водители</button>
         <button class="nav-link" data-page="repairs"><span>⚙</span> Ремонты</button>
         <button class="nav-link" data-page="gps"><span>⌖</span> GPS-мониторинг</button>
-        <button class="nav-link" data-page="trips"><span>⇄</span> Рейсы</button>
+        <button class="nav-link" data-page="trips"><span>⇄</span> Рейсы и итоги</button>
         <button class="nav-link" data-page="reports"><span>▧</span> Отчёты</button>
       </nav>
       <div class="sidebar-bottom"><span class="status-dot"></span> Облачная синхронизация <small id="cloudStatus">Подключение к облаку…</small></div>
@@ -142,7 +142,9 @@
       </section>
       <section class="page" id="page-trips">
         <div class="section-toolbar"><div><h2>Учёт рейсов</h2><p>Записывайте поездки по каждой машине. Пока рейсы добавляются вручную — автоматическое определение через GPStat ещё не подтверждено.</p></div><button class="btn btn-ghost" data-export="trips">Скачать CSV</button></div>
-        <div class="stats-grid compact" id="tripStats"></div><div class="panel manual-panel"><h3>Добавить рейс или несколько рейсов</h3><div class="form-grid">
+        <div class="stats-grid compact" id="tripStats"></div>
+        <div class="panel manual-panel"><h3>Итоги рейсов по городам</h3><p class="help">Внеси суммы из строки «Итого с НДС» каждого реестра. Если за месяц сохранён хотя бы один городской итог, доход отдельных рейсов за этот месяц не прибавляется повторно: используется сумма введённых городских итогов. Не заполняй отсутствующий город нулём — оставь поле пустым.</p><div class="form-grid"><label>Месяц<input type="month" id="tripTotalsMonth"></label><label>Заинск, ₽<input type="number" min="0" step="0.01" id="tripTotalZainsk"></label><label>Альметьевск, ₽<input type="number" min="0" step="0.01" id="tripTotalAlmetyevsk"></label><label>Бугульма, ₽<input type="number" min="0" step="0.01" id="tripTotalBugulma"></label><label>Азнакаево, ₽<input type="number" min="0" step="0.01" id="tripTotalAznakaevo"></label></div><button class="btn btn-primary" id="saveTripTotals">Сохранить итоги за месяц</button><div id="tripTotalsMessage" class="message"></div><div class="table-wrap"><table><thead><tr><th>Месяц</th><th>Заинск</th><th>Альметьевск</th><th>Бугульма</th><th>Азнакаево</th><th>Всего</th><th></th></tr></thead><tbody id="tripTotalsTable"></tbody></table></div></div>
+        <div class="panel manual-panel"><h3>Добавить рейс или несколько рейсов</h3><div class="form-grid">
           <label>С даты<input type="date" id="tripDate"></label><label>По дату<input type="date" id="tripDateTo"></label>
           <label>Машина<select id="tripVehicle"></select></label>
           <label>Водитель<select id="tripDriver"><option value="">Не выбран</option></select></label>
@@ -164,5 +166,5 @@
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=95"></script><script src="gps.js?v=15"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=96"></script><script src="gps.js?v=15"></script>
 </body></html>
