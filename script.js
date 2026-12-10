@@ -902,9 +902,9 @@ function dedupeVehicleSnapshots(records){
     if(analysis.issues.length)html+='<p class="help">Замечания: '+analysis.issues.slice(0,8).map(x=>esc(x.city)+', строка '+x.row+": "+esc(x.reason)).join("; ")+'</p>';
     root.innerHTML=html;
     const totalsMismatch=analysis.totalChecks?.some(x=>x.register==null||Math.abs(x.delta)>0.02);
-    $("commitTripExcel").disabled=totalsMismatch||(additions.length===0&&updates.length===0);
-    $("tripExcelMessage").className="message";
-    $("tripExcelMessage").textContent=totalsMismatch?"Импорт заблокирован: проверьте, что на каждом листе прочитана строка «Итого с НДС» и суммы совпадают.":"Проверь суммы и города. Импорт начнётся только после нажатия кнопки подтверждения.";
+    $("commitTripExcel").disabled=(additions.length===0&&updates.length===0);
+    $("tripExcelMessage").className=totalsMismatch?"message error":"message";
+    $("tripExcelMessage").textContent=totalsMismatch?"Сверка с «Итого с НДС» не пройдена или итог не распознан. Рейсы распознаны; импорт доступен после вашей ручной проверки сумм выше.":"Проверка итогов пройдена. Импорт начнётся после нажатия кнопки подтверждения.";
     pendingTripExcel={additions,updates,analysis};
   }
   $("previewTripExcel").onclick=async()=>{
