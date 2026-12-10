@@ -251,7 +251,7 @@ function dedupeVehicleSnapshots(records){
       cardStat("Финансовый результат",money(income-expenses),"Включены лизинг, документы, амортизация и накладные 15%","↗")
     ].join("");
     renderTransitcardStatus();
-    $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Нет данных GPS"}${db.vehicles.find(x=>x.number===v)?.ignitionOn===true?" · зажигание включено":db.vehicles.find(x=>x.number===v)?.ignitionOn===false?" · зажигание выключено":""}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v)+sumLeasing(v)+sumVehicleCosts(v)+depreciationForAll(v))}</span></div>`).join("");
+    $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${esc(db.vehicles.find(x=>x.number===v)?.name||v)} · ${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Нет данных GPS"}${db.vehicles.find(x=>x.number===v)?.ignitionOn===true?" · зажигание включено":db.vehicles.find(x=>x.number===v)?.ignitionOn===false?" · зажигание выключено":""}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v)+sumLeasing(v)+sumVehicleCosts(v)+depreciationForAll(v))}</span></div>`).join("");
     const recent=[...db.fuel.map(x=>({...x,label:"Топливо"})),...db.fines.map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия"})),...db.finance.map(x=>({...x,label:x.type==="income"?"Доход":"Расход"})),...db.repairs.map(x=>({...x,label:"Ремонт"})),...db.leasing.map(x=>({...x,label:"Лизинг"})),...db.vehicleCosts.map(x=>({...x,label:x.category||"Расход по машине"}))].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6);
     $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
   }
@@ -278,8 +278,8 @@ function dedupeVehicleSnapshots(records){
       ...vFinance(v).map(x=>({...x,label:x.type==="income"?"Доход":"Расход",detail:[x.category,x.description].filter(Boolean).join(" · ")}))
     ].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     const opRows=operations.length?operations.slice(0,60).map(x=>'<div class="recent-item"><div><b>'+esc(x.label)+' · '+dateRu(x.date)+'</b><small>'+esc(x.detail||"—")+'</small></div><span class="amount">'+money(x.amount)+'</span></div>').join(""):'<p class="help">Операций по этой машине пока нет.</p>';
-    $("vehicleGrid").innerHTML=VEHICLES.map(n=>'<button class="vehicle-card '+(selectedVehicle===n?"selected":"")+'" data-vehicle="'+n+'"><div class="truck-icon">🚛</div><strong>'+n+'</strong><small>'+(esc(db.vehicles.find(x=>x.number===n)?.brand||"Техника")+' · '+esc(db.vehicles.find(x=>x.number===n)?.type||"Машина"))+'</small><div class="card-total">'+money(sumFuel(n)+sumFine(n)+sumRepair(n)+sumLeasing(n)+sumVehicleCosts(n)+sumFin(n,"expense")+(driverSalaryForVehicle(n)-total(vFinance(n).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount))+depreciationForAll(n)+((sumFin(n,"income")+total(db.trips.filter(x=>x.vehicle===n),x=>x.amount))*OVERHEAD_RATE))+'</div><small>Учтённые расходы</small></button>').join("");
-    $("vehicleDetail").innerHTML='<div class="vehicle-detail-head"><div><div class="eyebrow">КАРТОЧКА МАШИНЫ</div><h3>'+v+' · '+esc(vehicle.brand||"HOWO")+'</h3></div><span class="pill">Выбрана</span></div><div class="detail-metrics">'+
+    $("vehicleGrid").innerHTML=VEHICLES.map(n=>{const vehicleItem=db.vehicles.find(x=>x.number===n)||{};return '<button class="vehicle-card '+(selectedVehicle===n?"selected":"")+'" data-vehicle="'+n+'"><div class="truck-icon">🚛</div><strong>'+esc(vehicleItem.name||n)+'</strong><small>'+esc(n)+' · '+(esc(db.vehicles.find(x=>x.number===n)?.brand||"Техника")+' · '+esc(db.vehicles.find(x=>x.number===n)?.type||"Машина"))+'</small><div class="card-total">'+money(sumFuel(n)+sumFine(n)+sumRepair(n)+sumLeasing(n)+sumVehicleCosts(n)+sumFin(n,"expense")+(driverSalaryForVehicle(n)-total(vFinance(n).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount))+depreciationForAll(n)+((sumFin(n,"income")+total(db.trips.filter(x=>x.vehicle===n),x=>x.amount))*OVERHEAD_RATE))+'</div><small>Учтённые расходы</small></button>'}).join("");
+    $("vehicleDetail").innerHTML='<div class="vehicle-detail-head"><div><div class="eyebrow">КАРТОЧКА МАШИНЫ</div><h3>'+esc(vehicle.name||v)+' · '+esc(v)+' · '+esc(vehicle.brand||"HOWO")+'</h3></div><span class="pill">Выбрана</span></div><div class="detail-metrics">'+
       categories.map(x=>'<div class="detail-metric"><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join("")+
       '<div class="detail-metric"><small>Всего расходов</small><b>'+money(expenseTotal)+'</b></div><div class="detail-metric"><small>Доходы</small><b>'+money(income)+'</b></div><div class="detail-metric"><small>Результат</small><b>'+money(income-expenseTotal)+'</b></div>'+
       '<div class="detail-metric"><small>Пробег по GPS</small><b>'+((vehicle.mileage>0)?qty(vehicle.mileage)+" км":"—")+'</b></div><div class="detail-metric"><small>Уровень топлива по GPS</small><b>'+(vehicle.fuelLevel!=null?qty(vehicle.fuelLevel)+(vehicle.fuelUnit==="%"?" %":vehicle.fuelUnit==="л"?" л":""):"—")+'</b></div><div class="detail-metric"><small>Расход по датчику</small><b>'+(vehicle.fuelConsumption!=null?qty(vehicle.fuelConsumption)+" "+(vehicle.fuelConsumptionUnit||"л"):"Нет данных")+'</b></div><div class="detail-metric"><small>Зажигание</small><b>'+(typeof vehicle.ignitionOn==="boolean"?(vehicle.ignitionOn?"Включено":"Выключено"):"Нет данных датчика")+'</b></div></div>'+
@@ -717,20 +717,23 @@ function dedupeVehicleSnapshots(records){
   
   $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
   $("addVehicle").onclick=()=>{
-    const number=prompt("Введите название или номер новой машины (например, Бульдозер-1):");
+    const number=prompt("Номер техники (госномер или внутренний номер):");
     if(!number||!number.trim())return;
-    const name=number.trim();
-    if(VEHICLES.some(v=>v.toLocaleLowerCase("ru-RU")===name.toLocaleLowerCase("ru-RU"))){toast("Такая машина уже есть в автопарке.");return;}
-    const type=prompt("Укажите тип техники: Самосвал, Бульдозер или Экскаватор","Бульдозер");
+    const key=number.trim();
+    if(VEHICLES.some(v=>v.toLocaleLowerCase("ru-RU")===key.toLocaleLowerCase("ru-RU"))){toast("Техника с таким номером уже есть в автопарке.");return;}
+    const name=prompt("Название техники (например, Бульдозер на карьере):");
+    if(!name||!name.trim())return;
+    const type=prompt("Тип техники: Самосвал, Бульдозер, Экскаватор, Кран, Погрузчик, Трактор, Грейдер или Другая техника","Бульдозер");
     if(!type)return;
+    const allowed=["самосвал","бульдозер","экскаватор","кран","погрузчик","трактор","грейдер","другая техника"];
     const normalizedType=type.trim().toLocaleLowerCase("ru-RU");
-    const allowed=["самосвал","бульдозер","экскаватор"];
-    if(!allowed.includes(normalizedType)){toast("Выбери тип: самосвал, бульдозер или экскаватор.");return;}
-    const brand=prompt("Марка / модель (необязательно):","")||"";
-    const vehicle={number:name,brand:brand.trim()||"Техника",type:normalizedType[0].toLocaleUpperCase("ru-RU")+normalizedType.slice(1),status:"Нет данных GPS",mileage:0,custom:true};
-    db.vehicles.push(vehicle);VEHICLES.push(name);selectedVehicle=name;
+    if(!allowed.includes(normalizedType)){toast("Укажите один из предложенных типов техники.");return;}
+    const brand=prompt("Марка и модель (необязательно):","")||"";
+    const serialNumber=prompt("Заводской / инвентарный номер (необязательно):","")||"";
+    const vehicle={number:key,name:name.trim(),brand:brand.trim(),serialNumber:serialNumber.trim(),type:normalizedType.split(" ").map(part=>part.charAt(0).toLocaleUpperCase("ru-RU")+part.slice(1)).join(" "),status:"Нет данных GPS",mileage:0,custom:true};
+    db.vehicles.push(vehicle);VEHICLES.push(key);selectedVehicle=key;
     options("fuelVehicle");options("fineVehicle");options("tripVehicle");options("driverVehicle");options("maintenanceVehicle");
-    save();renderAll();toast("Машина добавлена в автопарк.");
+    save();renderAll();toast("Техника добавлена в автопарк.");
   };
   function parseNum(x){
     if(typeof x==="number")return Number.isFinite(x)?x:0;
