@@ -40,10 +40,10 @@
   if (!Array.isArray(db.trips)) db.trips=[];
   if (!Array.isArray(db.leasing)) db.leasing=[];
   delete db.engineHours; db.vehicles.forEach(v=>{if(v&&typeof v==="object")delete v.engineHours;});
-  // The seven configured fleet vehicles are the only vehicles shown in the app.
-  // Old browser snapshots must not expand the fleet with imported report-only plates.
-  db.vehicles=db.vehicles.filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim()));
-  VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
+  // Keep the seven configured dump trucks and explicitly user-added equipment.
+  db.vehicles=db.vehicles.filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim())||vehicle?.custom===true);
+  db.vehicles.filter(vehicle=>vehicle?.custom===true).forEach(vehicle=>{const number=String(vehicle.number||"").trim();if(number&&!VEHICLES.includes(number))VEHICLES.push(number);});
+  VEHICLES.slice(0,7).forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
   let selectedVehicle = VEHICLES[0];
 
   const DATA_ARRAYS=["vehicles","fuel","fines","finance","drivers","repairs","trips","leasing","vehicleCosts","maintenancePlans"];
@@ -136,14 +136,15 @@ function dedupeVehicleSnapshots(records){
         for(const key of DATA_ARRAYS)if(key!=="fuel")db[key]=dedupeRecords(db[key],key==="fines",key==="trips",false);
         db.fines=dedupeFineRecords(data.data.fines);
         // Cloud vehicle list is authoritative; prevent stale browser snapshots from restoring removed vehicles.
-        db.vehicles=dedupeVehicleSnapshots(data.data.vehicles).filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim()));
+        db.vehicles=dedupeVehicleSnapshots(data.data.vehicles).filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim())||vehicle?.custom===true);
         migrateVehicleNames(db);
         for(const k of DATA_ARRAYS)if(!Array.isArray(db[k]))db[k]=[];
         if(!db.fuelNorms||typeof db.fuelNorms!=="object")db.fuelNorms={};
         if(!db.monthlyMileage||typeof db.monthlyMileage!=="object")db.monthlyMileage={};
         if(!db.depreciationRates||typeof db.depreciationRates!=="object")db.depreciationRates={};
         delete db.engineHours;db.vehicles.forEach(v=>{if(v&&typeof v==="object")delete v.engineHours;});
-        VEHICLES.forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
+        db.vehicles.filter(vehicle=>vehicle?.custom===true).forEach(vehicle=>{const number=String(vehicle.number||"").trim();if(number&&!VEHICLES.includes(number))VEHICLES.push(number);});
+        VEHICLES.slice(0,7).forEach(number=>{if(!db.vehicles.some(v=>v.number===number))db.vehicles.push({number,brand:"HOWO",type:"Самосвал",status:"Нет данных GPS",mileage:0});});
         localStorage.setItem(KEY,JSON.stringify(db));renderAll();cloudReady=true;await syncToCloud();
         setCloudStatus("Облачные и локальные данные объединены");
       }else{
@@ -170,7 +171,8 @@ function dedupeVehicleSnapshots(records){
         db[key]=dedupeRecords(rows,key==="fines",key==="trips",key==="fuel");
       }
       db.fines=dedupeFineRecords(remote.fines);
-      db.vehicles=dedupeVehicleSnapshots(remote.vehicles).filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim()));
+      db.vehicles=dedupeVehicleSnapshots(remote.vehicles).filter(vehicle=>VEHICLES.includes(String(vehicle?.number||"").trim())||vehicle?.custom===true);
+      db.vehicles.filter(vehicle=>vehicle?.custom===true).forEach(vehicle=>{const number=String(vehicle.number||"").trim();if(number&&!VEHICLES.includes(number))VEHICLES.push(number);});
       for(const key of ["fuelNorms","monthlyMileage","depreciationRates"])db[key]=remote[key]&&typeof remote[key]==="object"?remote[key]:{};
       migrateVehicleNames(db);
       localStorage.setItem(KEY,JSON.stringify(db));
@@ -243,7 +245,7 @@ function dedupeVehicleSnapshots(records){
     const fuel=total(db.fuel,x=>x.amount), fines=total(db.fines.filter(x=>x.type==="fine"),x=>x.amount), comm=total(db.fines.filter(x=>x.type==="commission"),x=>x.amount);
     const income=revenueTotal(), overhead=overheadTotal(), expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+fuel+fines+comm+total(db.repairs,x=>x.amount)+total(db.leasing,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll()+overhead;
     $("dashboardStats").innerHTML=[
-      cardStat("Машин в автопарке",new Set(db.vehicles.map(v=>String(v?.number||"").trim()).filter(Boolean)).size,"Самосвалы HOWO","▤"),
+      cardStat("Машин в автопарке",new Set(db.vehicles.map(v=>String(v?.number||"").trim()).filter(Boolean)).size,"Вся техника","▤"),
       cardStat("Топливо всего",money(fuel),qty(total(db.fuel,x=>x.quantity))+" л","⛽"),
       cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
       cardStat("Финансовый результат",money(income-expenses),"Включены лизинг, документы, амортизация и накладные 15%","↗")
@@ -276,7 +278,7 @@ function dedupeVehicleSnapshots(records){
       ...vFinance(v).map(x=>({...x,label:x.type==="income"?"Доход":"Расход",detail:[x.category,x.description].filter(Boolean).join(" · ")}))
     ].sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     const opRows=operations.length?operations.slice(0,60).map(x=>'<div class="recent-item"><div><b>'+esc(x.label)+' · '+dateRu(x.date)+'</b><small>'+esc(x.detail||"—")+'</small></div><span class="amount">'+money(x.amount)+'</span></div>').join(""):'<p class="help">Операций по этой машине пока нет.</p>';
-    $("vehicleGrid").innerHTML=VEHICLES.map(n=>'<button class="vehicle-card '+(selectedVehicle===n?"selected":"")+'" data-vehicle="'+n+'"><div class="truck-icon">🚛</div><strong>'+n+'</strong><small>HOWO · Самосвал</small><div class="card-total">'+money(sumFuel(n)+sumFine(n)+sumRepair(n)+sumLeasing(n)+sumVehicleCosts(n)+sumFin(n,"expense")+(driverSalaryForVehicle(n)-total(vFinance(n).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount))+depreciationForAll(n)+((sumFin(n,"income")+total(db.trips.filter(x=>x.vehicle===n),x=>x.amount))*OVERHEAD_RATE))+'</div><small>Учтённые расходы</small></button>').join("");
+    $("vehicleGrid").innerHTML=VEHICLES.map(n=>'<button class="vehicle-card '+(selectedVehicle===n?"selected":"")+'" data-vehicle="'+n+'"><div class="truck-icon">🚛</div><strong>'+n+'</strong><small>'+(esc(db.vehicles.find(x=>x.number===n)?.brand||"Техника")+' · '+esc(db.vehicles.find(x=>x.number===n)?.type||"Машина"))+'</small><div class="card-total">'+money(sumFuel(n)+sumFine(n)+sumRepair(n)+sumLeasing(n)+sumVehicleCosts(n)+sumFin(n,"expense")+(driverSalaryForVehicle(n)-total(vFinance(n).filter(x=>x.type==="expense"&&String(x.category||"").toLowerCase().includes("зарплат")),x=>x.amount))+depreciationForAll(n)+((sumFin(n,"income")+total(db.trips.filter(x=>x.vehicle===n),x=>x.amount))*OVERHEAD_RATE))+'</div><small>Учтённые расходы</small></button>').join("");
     $("vehicleDetail").innerHTML='<div class="vehicle-detail-head"><div><div class="eyebrow">КАРТОЧКА МАШИНЫ</div><h3>'+v+' · '+esc(vehicle.brand||"HOWO")+'</h3></div><span class="pill">Выбрана</span></div><div class="detail-metrics">'+
       categories.map(x=>'<div class="detail-metric"><small>'+x[0]+'</small><b>'+money(x[1])+'</b></div>').join("")+
       '<div class="detail-metric"><small>Всего расходов</small><b>'+money(expenseTotal)+'</b></div><div class="detail-metric"><small>Доходы</small><b>'+money(income)+'</b></div><div class="detail-metric"><small>Результат</small><b>'+money(income-expenseTotal)+'</b></div>'+
@@ -714,7 +716,22 @@ function dedupeVehicleSnapshots(records){
   
   
   $("fuelControlTable").addEventListener("click",e=>{const b=e.target.closest("[data-save-fuel-control]");if(b)saveFuelControl(b.dataset.saveFuelControl);});
-  $("addVehicle").onclick=()=>toast("В этой версии предусмотрены семь машин Государственные номера. Дополнительные карточки можно добавить в следующем обновлении.");
+  $("addVehicle").onclick=()=>{
+    const number=prompt("Введите название или номер новой машины (например, Бульдозер-1):");
+    if(!number||!number.trim())return;
+    const name=number.trim();
+    if(VEHICLES.some(v=>v.toLocaleLowerCase("ru-RU")===name.toLocaleLowerCase("ru-RU"))){toast("Такая машина уже есть в автопарке.");return;}
+    const type=prompt("Укажите тип техники: Самосвал, Бульдозер или Экскаватор","Бульдозер");
+    if(!type)return;
+    const normalizedType=type.trim().toLocaleLowerCase("ru-RU");
+    const allowed=["самосвал","бульдозер","экскаватор"];
+    if(!allowed.includes(normalizedType)){toast("Выбери тип: самосвал, бульдозер или экскаватор.");return;}
+    const brand=prompt("Марка / модель (необязательно):","")||"";
+    const vehicle={number:name,brand:brand.trim()||"Техника",type:normalizedType[0].toLocaleUpperCase("ru-RU")+normalizedType.slice(1),status:"Нет данных GPS",mileage:0,custom:true};
+    db.vehicles.push(vehicle);VEHICLES.push(name);selectedVehicle=name;
+    options("fuelVehicle");options("fineVehicle");options("tripVehicle");options("driverVehicle");options("maintenanceVehicle");
+    save();renderAll();toast("Машина добавлена в автопарк.");
+  };
   function parseNum(x){
     if(typeof x==="number")return Number.isFinite(x)?x:0;
     let s=String(x??"").trim().replace(/[\s\u00a0\u202f]/g,"").replace(/[^0-9,.-]/g,"");
