@@ -876,7 +876,13 @@ function dedupeVehicleSnapshots(records){
     }
     const root=$("tripExcelPreview");
     let html='<div class="import-preview-summary"><b>Предпросмотр реестра. Данные пока не сохранены.</b><p>Распознано рейсов: '+analysis.records.length+'. Новых: '+additions.length+'. Обновятся по тому же заказу: '+updates.length+'. Пропущено с замечаниями: '+analysis.issues.length+'.</p><p>Доход берётся из столбца «Стоимость с НДС»; если в файле он пустой, рассчитывается как стоимость без НДС × 1,22.</p>';
-    html+='<p>'+Object.entries(analysis.cityTotals).map(([city,sum])=>esc(city)+': <b>'+money(sum)+'</b>').join(" · ")+'</p></div><div class="table-wrap"><table><thead><tr><th>Город</th><th>Дата</th><th>Машина</th><th>Тонн</th><th>Км</th><th>Доход с НДС</th><th>Заказ</th></tr></thead><tbody>';
+    html+='<p>'+Object.entries(analysis.cityTotals).map(([city,sum])=>esc(city)+': <b>'+money(sum)+'</b>').join(" · ")+'</p>';
+    const mismatches=analysis.totalChecks.filter(x=>x.register!=null&&Math.abs(x.delta)>0.02);
+    const missingTotals=analysis.totalChecks.filter(x=>x.register==null);
+    if(mismatches.length)html+='<p class="message error"><b>Импорт заблокирован: суммы рейсов не совпадают с нижней строкой «Итого с НДС».</b><br>'+mismatches.map(x=>esc(x.city)+': по рейсам '+money(x.imported)+', в реестре '+money(x.register)+', разница '+money(x.delta)).join('<br>')+'</p>';
+    if(missingTotals.length)html+='<p class="help">Не удалось автоматически прочитать строку «Итого с НДС» на листах: '+missingTotals.map(x=>esc(x.city)).join(', ')+'. Сверка для этих городов не выполнена.</p>';
+    if(!mismatches.length&&!missingTotals.length)html+='<p>Сверка с нижней строкой «Итого с НДС» пройдена по всем четырём городам.</p>';
+    html+='</div><div class="table-wrap"><table><thead><tr><th>Город</th><th>Дата</th><th>Машина</th><th>Тонн</th><th>Км</th><th>Доход с НДС</th><th>Заказ</th></tr></thead><tbody>';
     html+=analysis.records.slice(0,15).map(x=>'<tr><td>'+esc(x.record.city)+'</td><td>'+dateRu(x.record.date)+'</td><td>'+esc(x.record.vehicle)+'</td><td>'+qty(x.record.tonnes)+'</td><td>'+qty(x.record.distance)+'</td><td>'+money(x.record.amount)+'</td><td>'+esc(x.record.orderNo||"—")+'</td></tr>').join("");
     html+='</tbody></table></div>';
     if(analysis.records.length>15)html+='<p class="help">Показаны первые 15 строк из '+analysis.records.length+'.</p>';
