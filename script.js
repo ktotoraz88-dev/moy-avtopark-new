@@ -831,14 +831,31 @@ function dedupeVehicleSnapshots(records){
     const expected=["Азнакаево","Альметьевск"];
     const missing=expected.filter(name=>!wb.SheetNames.includes(name));
     if(missing.length)throw new Error("В часовом реестре не найдены вкладки: "+missing.join(", ")+". База не изменена.");
-    const records=[],issues=[],cityTotals={},cityCounts={};
+    const records=[],issues=[],cityTotals={},cityCounts={},cityRegisterTotals={};
     for(const city of expected){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[city],{header:1,defval:"",raw:true});
       const reportTitle=String(rows[1]?.[0]||rows[0]?.[0]||"").trim();
+      // Ищем строку итога по всему листу: подпись может быть в объединённых ячейках.
+      let registerTotalRow=-1;
+      for(let i=0;i<rows.length;i++){
+        const label=(rows[i]||[]).map(x=>String(x??"").toLowerCase().replace(/ё/g,"е").replace(/\u00a0/g," ").trim()).filter(Boolean).join(" ");
+        if(/итого/.test(label)&&/ндс/.test(label)){registerTotalRow=i;break;}
+      }
+      if(registerTotalRow>=0){
+        const totalRow=rows[registerTotalRow]||[];
+        let totalGross=parseNum(totalRow[22]);
+        if(!(totalGross>0)){
+          for(let j=totalRow.length-1;j>=0;j--){
+            const candidate=parseNum(totalRow[j]);
+            if(candidate>0){totalGross=candidate;break;}
+          }
+        }
+        if(totalGross>0)cityRegisterTotals[city]=totalGross;
+      }
       let lastDate="",lastPlate="";
       for(let i=7;i<rows.length;i++){
         const row=rows[i]||[],first=String(row[0]??"").trim();
-        if(/итого/i.test(first))continue;
+        if(i===registerTotalRow||/итого/i.test(first))continue;
         const plateRaw=String(row[5]||lastPlate||"").trim();
         if(plateRaw)lastPlate=plateRaw;
         const plateKey=plateRaw.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"");
@@ -861,7 +878,8 @@ function dedupeVehicleSnapshots(records){
       }
     }
     if(!records.length)throw new Error("Не найдены строки с датой, машиной, часами и положительной стоимостью. Итоговые строки не импортируются. База не изменена.");
-    return {records,issues,cityTotals,cityCounts};
+    const totalChecks=expected.map(city=>({city,imported:cityTotals[city]||0,register:cityRegisterTotals[city]??null,delta:cityRegisterTotals[city]==null?null:(cityTotals[city]||0)-cityRegisterTotals[city]}));
+    return {records,issues,cityTotals,cityCounts,cityRegisterTotals,totalChecks};
   }
   let pendingHourlyExcel=null;
   function renderHourlyExcelPreview(analysis){
@@ -871,8 +889,10 @@ function dedupeVehicleSnapshots(records){
     html+=analysis.records.slice(0,15).map(x=>'<tr><td>'+esc(x.record.city)+'</td><td>'+dateRu(x.record.date)+'</td><td>'+esc(x.record.vehicle)+'</td><td>'+esc(x.record.driver||"—")+'</td><td>'+qty(x.record.hours)+'</td><td>'+money(x.record.amount)+'</td></tr>').join("")+'</tbody></table></div>';
     if(analysis.records.length>15)html+='<p class="help">Показаны первые 15 строк из '+analysis.records.length+'.</p>';
     if(analysis.issues.length)html+='<p class="help">Замечания: '+analysis.issues.slice(0,8).map(x=>esc(x.city)+', строка '+x.row+": "+esc(x.reason)).join("; ")+'</p>';
+    const totalMismatch=analysis.totalChecks?.some(x=>x.register==null||Math.abs(x.delta)>0.02);
+    html+='<p class="help"><b>Сверка с «Итого с НДС»:</b> '+analysis.totalChecks.map(x=>esc(x.city)+': '+(x.register==null?'итог не распознан':money(x.imported)+' / '+money(x.register)+' ('+(x.delta>0?'+':'')+money(x.delta)+')')).join(' · ')+'</p>';
     $("hourlyExcelPreview").innerHTML=html;$("commitHourlyExcel").disabled=additions.length===0&&updates.length===0;
-    $("hourlyExcelMessage").className="message";$("hourlyExcelMessage").textContent="Проверьте предпросмотр. Импорт начнётся только после подтверждения.";
+    $("hourlyExcelMessage").className=totalMismatch?"message error":"message";$("hourlyExcelMessage").textContent=totalMismatch?"Автоматическая сверка не пройдена или итог не распознан. Записи распознаны; перед импортом вручную сравните суммы выше с итогами реестра.":"Сверка итогов пройдена. Импорт начнётся только после подтверждения.";
     pendingHourlyExcel={additions,updates};
   }
   $("previewHourlyExcel").onclick=async()=>{const msg=$("hourlyExcelMessage");try{pendingHourlyExcel=null;$("commitHourlyExcel").disabled=true;$("hourlyExcelPreview").innerHTML="";msg.className="message";msg.textContent="Читаю два листа часового реестра…";renderHourlyExcelPreview(await analyseHourlyExcel($("hourlyExcelFile").files[0]));}catch(error){msg.className="message error";msg.textContent=error.message;$("hourlyExcelPreview").innerHTML="";$("commitHourlyExcel").disabled=true;}};
