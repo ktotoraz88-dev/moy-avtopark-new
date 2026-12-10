@@ -888,10 +888,10 @@ function dedupeVehicleSnapshots(records){
     if(analysis.records.length>15)html+='<p class="help">Показаны первые 15 строк из '+analysis.records.length+'.</p>';
     if(analysis.issues.length)html+='<p class="help">Замечания: '+analysis.issues.slice(0,8).map(x=>esc(x.city)+', строка '+x.row+": "+esc(x.reason)).join("; ")+'</p>';
     root.innerHTML=html;
-    const totalsMismatch=analysis.totalChecks?.some(x=>x.register!=null&&Math.abs(x.delta)>0.02);
+    const totalsMismatch=analysis.totalChecks?.some(x=>x.register==null||Math.abs(x.delta)>0.02);
     $("commitTripExcel").disabled=totalsMismatch||(additions.length===0&&updates.length===0);
     $("tripExcelMessage").className="message";
-    $("tripExcelMessage").textContent=totalsMismatch?"Импорт заблокирован до устранения расхождения с итогами Excel.":"Проверь суммы и города. Импорт начнётся только после нажатия кнопки подтверждения.";
+    $("tripExcelMessage").textContent=totalsMismatch?"Импорт заблокирован: проверьте, что на каждом листе прочитана строка «Итого с НДС» и суммы совпадают.":"Проверь суммы и города. Импорт начнётся только после нажатия кнопки подтверждения.";
     pendingTripExcel={additions,updates,analysis};
   }
   $("previewTripExcel").onclick=async()=>{
