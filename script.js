@@ -772,17 +772,30 @@ function dedupeVehicleSnapshots(records){
     for(const city of expected){
       const rows=XLSX.utils.sheet_to_json(wb.Sheets[city],{header:1,defval:"",raw:true});
       const reportTitle=String(rows[0]?.[0]||"").trim();
+      // Итоговая строка может находиться ниже/выше ожидаемой области,
+      // а подпись и сумма могут быть разнесены по разным ячейкам.
+      let registerTotalRow=-1;
+      for(let i=0;i<rows.length;i++){
+        const row=rows[i]||[];
+        const label=row.map(x=>String(x??"").toLowerCase().replace(/ё/g,"е").replace(/\\s+/g," ").trim()).filter(Boolean).join(" ");
+        if(/итого/.test(label)&&/ндс/.test(label)){registerTotalRow=i;break;}
+      }
+      if(registerTotalRow>=0){
+        const totalRow=rows[registerTotalRow]||[];
+        let totalGross=parseNum(totalRow[21]);
+        if(!(totalGross>0)){
+          for(let j=totalRow.length-1;j>=0;j--){
+            const candidate=parseNum(totalRow[j]);
+            if(candidate>0){totalGross=candidate;break;}
+          }
+        }
+        if(totalGross>0)cityRegisterTotals[city]=totalGross;
+      }
       let lastDate="",lastPlate="";
       for(let i=5;i<rows.length;i++){
         const row=rows[i]||[];
         const first=String(row[0]??"").trim();
-        const totalLabel=row.map(x=>String(x??"").trim()).find(x=>/итого.*ндс|ндс.*итого/i.test(x));
-        if(totalLabel){
-          const totalGross=parseNum(row[21]);
-          if(totalGross>0)cityRegisterTotals[city]=totalGross;
-          continue;
-        }
-        if(/итого/i.test(first))continue;
+        if(i===registerTotalRow||/итого/i.test(first))continue;
         const plateRaw=String(row[4]||lastPlate||"").trim();
         if(plateRaw)lastPlate=plateRaw;
         const plateKey=plateRaw.toUpperCase().replace(/[^А-ЯA-Z0-9]/g,"").replace(/716$/,"");
