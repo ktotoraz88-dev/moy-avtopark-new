@@ -722,16 +722,14 @@ function dedupeVehicleSnapshots(records){
     if(!number||!number.trim())return;
     const key=number.trim();
     if(VEHICLES.some(v=>v.toLocaleLowerCase("ru-RU")===key.toLocaleLowerCase("ru-RU"))){toast("Техника с таким номером уже есть в автопарке.");return;}
-    const name=prompt("Название техники (например, Бульдозер на карьере):");
+    const name=prompt("Название техники (введите любое название):");
     if(!name||!name.trim())return;
-    const type=prompt("Тип техники: Самосвал, Бульдозер, Экскаватор, Кран, Погрузчик, Трактор, Грейдер или Другая техника","Бульдозер");
-    if(!type)return;
-    const allowed=["самосвал","бульдозер","экскаватор","кран","погрузчик","трактор","грейдер","другая техника"];
-    const normalizedType=type.trim().toLocaleLowerCase("ru-RU");
-    if(!allowed.includes(normalizedType)){toast("Укажите один из предложенных типов техники.");return;}
+    const type=prompt("Тип техники (можно указать свой вариант):","Бульдозер");
+    if(!type||!type.trim())return;
+    const normalizedType=type.trim();
     const brand=prompt("Марка и модель (необязательно):","")||"";
     const serialNumber=prompt("Заводской / инвентарный номер (необязательно):","")||"";
-    const vehicle={number:key,name:name.trim(),brand:brand.trim(),serialNumber:serialNumber.trim(),type:normalizedType.split(" ").map(part=>part.charAt(0).toLocaleUpperCase("ru-RU")+part.slice(1)).join(" "),status:"Нет данных GPS",mileage:0,custom:true};
+    const vehicle={number:key,name:name.trim(),brand:brand.trim(),serialNumber:serialNumber.trim(),type:normalizedType,status:"Нет данных GPS",mileage:0,custom:true};
     db.vehicles.push(vehicle);VEHICLES.push(key);selectedVehicle=key;
     options("fuelVehicle");options("fineVehicle");options("tripVehicle");options("driverVehicle");options("maintenanceVehicle");
     save();renderAll();toast("Техника добавлена в автопарк.");
