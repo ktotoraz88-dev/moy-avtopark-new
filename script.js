@@ -1058,10 +1058,12 @@ function dedupeVehicleSnapshots(records){
     };
     const records=[],issues=[];
     let activeCard="",headerFound=false;const seenCards=new Set();
+    const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\D/g,"")];
     for(let i=0;i<rows.length;i++){
       const row=rows[i]||[],first=String(row[0]??"").trim();
-      const cardMatch=first.match(/карта\s*№\s*(\d+)/i);
-      if(cardMatch){activeCard=cardMatch[1];seenCards.add(activeCard);continue;}
+      // Card labels can be placed in merged cells or columns other than A.
+      const cardLabel=row.map(v=>String(v??"")).join(" ").match(/карта\s*№?\s*(\d{6,})/i);
+      if(cardLabel){activeCard=cardLabel[1].replace(/\D/g,"");seenCards.add(activeCard);continue;}
       if(/^(?:дата)$/i.test(String(row[0]??"").trim())&&/наименован/i.test(String(row[2]??""))){headerFound=true;if(!activeCard)activeCard="__single__";continue;}
       if(!activeCard||!row.some(v=>String(v??"").trim()))continue;
       if(/итого|всего|общее количество/i.test(row.map(v=>String(v??"")).join(" ")))continue;
@@ -1078,7 +1080,10 @@ function dedupeVehicleSnapshots(records){
       if(!(quantity>0)){issues.push({rowNumber:i+1,reason:"Не распознано количество топлива"});continue;}
       if(!(amount>0)){issues.push({rowNumber:i+1,reason:"Не распознана сумма после скидки"});continue;}
       if(!product){issues.push({rowNumber:i+1,reason:"Не указано наименование топлива"});continue;}
-      const vehicle=cardVehicles[activeCard]||(seenCards.size<=1? $("fuelVehicle").value:"");if(!vehicle){issues.push({rowNumber:i+1,reason:"Не удалось определить машину по карте; общий файл должен содержать номера карт"});continue;}
+      // Never silently assign an unknown card in a multi-card report to the selected vehicle.
+      // Manual fallback is permitted only for a genuinely single-card report without a card number.
+      const vehicle=cardVehicleFor(activeCard)||(activeCard==="__single__"&&seenCards.size<=1?$("fuelVehicle").value:"");
+      if(!vehicle){issues.push({rowNumber:i+1,reason:"Карта №"+(activeCard||"не определена")+" не сопоставлена машине. Строка пропущена — проверьте карту и её привязку к госномеру."});continue;}
       const rawDate=String(row[0]??"").trim();
       const sourceKey="ppr-card:"+activeCard+":"+i+":"+rawDate;
       const unitPrice=parseNum(row[6])||amount/quantity;
