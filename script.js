@@ -251,7 +251,24 @@ function dedupeVehicleSnapshots(records){
       cardStat("Финансовый результат",money(income-expenses),"Включены лизинг, документы, амортизация и накладные 15%","↗")
     ].join("");
     renderTransitcardStatus();
-    $("dashboardFleet").innerHTML=VEHICLES.map(v=>`<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚛</div><div><b>${esc(db.vehicles.find(x=>x.number===v)?.name||v)} · ${v}</b><small>HOWO · ${db.vehicles.find(x=>x.number===v)?.status||"Нет данных GPS"}${db.vehicles.find(x=>x.number===v)?.ignitionOn===true?" · зажигание включено":db.vehicles.find(x=>x.number===v)?.ignitionOn===false?" · зажигание выключено":""}</small></div></div><span class="amount">${money(sumFuel(v)+sumFine(v)+sumRepair(v)+sumLeasing(v)+sumVehicleCosts(v)+depreciationForAll(v))}</span></div>`).join("");
+    const equipmentGroups=[
+      {label:"Самосвалы",test:t=>/самосвал/i.test(t),icon:"🚛"},
+      {label:"Краны и автокраны",test:t=>/кран/i.test(t),icon:"🏗️"},
+      {label:"Бульдозеры",test:t=>/бульдозер/i.test(t),icon:"🚜"},
+      {label:"Экскаваторы",test:t=>/экскаватор/i.test(t),icon:"🦾"},
+      {label:"Погрузчики",test:t=>/погрузчик/i.test(t),icon:"🏗️"},
+      {label:"Тракторы",test:t=>/трактор/i.test(t),icon:"🚜"},
+      {label:"Грейдеры",test:t=>/грейдер/i.test(t),icon:"🚧"}
+    ];
+    const categorized=new Set();
+    const groupRows=equipmentGroups.map(g=>{
+      const count=db.vehicles.filter(x=>g.test(String(x.type||x.name||""))).length;
+      db.vehicles.filter(x=>g.test(String(x.type||x.name||""))).forEach(x=>categorized.add(x.number));
+      return count?'<div class="mini-row"><div class="mini-left"><div class="truck-icon">'+g.icon+'</div><div><b>'+esc(g.label)+'</b><small>Категория техники</small></div></div><span class="amount">'+count+'</span></div>':'';
+    }).filter(Boolean);
+    const otherCount=db.vehicles.filter(x=>!categorized.has(x.number)).length;
+    if(otherCount)groupRows.push('<div class="mini-row"><div class="mini-left"><div class="truck-icon">🚧</div><div><b>Другая техника</b><small>Не распознана категория</small></div></div><span class="amount">'+otherCount+'</span></div>');
+    $("dashboardFleet").innerHTML=groupRows.length?groupRows.join(""):'<div class="empty-state">Техника пока не добавлена.</div>';
     const recent=[...db.fuel.map(x=>({...x,label:"Топливо"})),...db.fines.map(x=>({...x,label:x.type==="fine"?"Штраф":"Комиссия"})),...db.finance.map(x=>({...x,label:x.type==="income"?"Доход":"Расход"})),...db.repairs.map(x=>({...x,label:"Ремонт"})),...db.leasing.map(x=>({...x,label:"Лизинг"})),...db.vehicleCosts.map(x=>({...x,label:x.category||"Расход по машине"}))].sort((a,b)=>(b.date||"").localeCompare(a.date||"")).slice(0,6);
     $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
   }
