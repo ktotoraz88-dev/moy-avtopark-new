@@ -219,17 +219,17 @@ function dedupeVehicleSnapshots(records){
     return total(locked,x=>x.amount)+total(db.trips.filter(x=>!isTripSummaryRow(x)&&String(x.date||'').slice(0,7)===String(month)&&!covered.has(String(month)+'|'+tripCityKey(x.city))),x=>x.amount);
   }
   function tripRevenueForVehicleRange(vehicle,r){
-    const months=new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))].filter(x=>/^\\d{4}-\\d{2}$/.test(x)));let sum=0;
+    const months=new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))].filter(x=>/^\d{4}-\d{2}$/.test(x)));let sum=0;
     for(const month of months){const start=month+'-01',end=month+'-'+String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,'0');if(start>=r.from&&end<=r.to)sum+=tripRevenueForVehicleMonth(vehicle,month);else sum+=total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&inReportRange(x,r)&&String(x.date||'').slice(0,7)===month),x=>x.amount);}
     return sum;
   }
   function tripRevenueForRange(r){
-    const months=new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))].filter(x=>/^\\d{4}-\\d{2}$/.test(x)));let sum=0;
+    const months=new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))].filter(x=>/^\d{4}-\d{2}$/.test(x)));let sum=0;
     for(const month of months){const start=month+'-01',end=month+'-'+String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,'0');if(start>=r.from&&end<=r.to)sum+=tripRevenueForMonth(month);else sum+=total(db.trips.filter(x=>!isTripSummaryRow(x)&&inReportRange(x,r)&&String(x.date||'').slice(0,7)===month),x=>x.amount);}
     return sum;
   }
-  function tripRevenueForVehicle(vehicle){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].reduce((sum,month)=>sum+tripRevenueForVehicleMonth(vehicle,month),0);}
-  function tripRevenueTotal(){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].reduce((sum,month)=>sum+tripRevenueForMonth(month),0);}
+  function tripRevenueForVehicle(vehicle){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].filter(month=>/^\d{4}-\d{2}$/.test(month)).reduce((sum,month)=>sum+tripRevenueForVehicleMonth(vehicle,month),0);}
+  function tripRevenueTotal(){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].filter(month=>/^\d{4}-\d{2}$/.test(month)).reduce((sum,month)=>sum+tripRevenueForMonth(month),0);}
   function revenueTotal(){return total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+tripRevenueTotal();}
   function overheadTotal(){return revenueTotal()*OVERHEAD_RATE;}
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
@@ -336,7 +336,7 @@ function dedupeVehicleSnapshots(records){
     const ids={zainsk:"tripTotalZainsk",almetyevsk:"tripTotalAlmetyevsk",bugulma:"tripTotalBugulma",aznakaevo:"tripTotalAznakaevo"};
     const current=(db.tripTotals||[]).filter(x=>x.period===month.value);
     for(const [city,id] of Object.entries(ids)){const item=current.find(x=>x.city===city);$(id).value=item?Number(item.amount):"";}
-    const periods=[...new Set([...(db.tripTotals||[]).map(x=>x.period),...(db.trips||[]).map(x=>String(x.date||"").slice(0,7)).filter(x=>/^\\d{4}-\\d{2}$/.test(x))])].sort().reverse();
+    const periods=[...new Set([...(db.tripTotals||[]).map(x=>x.period),...(db.trips||[]).map(x=>String(x.date||"").slice(0,7)).filter(x=>/^\d{4}-\d{2}$/.test(x))])].sort().reverse();
     $("tripTotalsTable").innerHTML=periods.map(period=>{const items=db.tripTotals.filter(x=>x.period===period),v=Object.fromEntries(items.map(x=>[x.city,Number(x.amount)||0])),km=total(db.trips.filter(x=>String(x.date||"").slice(0,7)===period),x=>Math.max(0,Number(x.mileage)||0));return '<tr><td>'+esc(period)+'</td><td>'+money(v.zainsk||0)+'</td><td>'+money(v.almetyevsk||0)+'</td><td>'+money(v.bugulma||0)+'</td><td>'+money(v.aznakaevo||0)+'</td><td><b>'+money(total(items,x=>x.amount))+'</b></td><td>'+qty(km)+' км</td><td><button class="text-btn" data-delete-trip-total="'+esc(period)+'" type="button">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="8">Итоги пока не внесены</td></tr>';
   }
   function renderTables(){
@@ -475,19 +475,6 @@ function dedupeVehicleSnapshots(records){
   function inReportRange(x,r){
     const d=String(x.date||"").slice(0,10);
     return !r.invalid&&d.length===10&&d>=r.from&&d<=r.to;
-  }
-  function tripRevenueForVehicleMonth(vehicle,month){
-    const locked=new Map((db.tripTotals||[]).filter(x=>String(x.period)===month).map(x=>[String(x.period)+"|"+String(x.city),Number(x.amount)||0]));
-    let sum=0;const covered=new Set();
-    for(const [key,amount] of locked){
-      const [,cityKey]=key.split("|"),city=Object.keys({"Заинск":"zainsk","Альметьевск":"almetyevsk","Бугульма":"bugulma","Азнакаево":"aznakaevo"}).find(name=>tripCityKey(name)===cityKey);
-      if(!city)continue;
-      const group=db.trips.filter(x=>!isTripSummaryRow(x)&&x.city===city&&String(x.date||"").slice(0,7)===month),base=total(group,x=>x.amount),mine=total(group.filter(x=>x.vehicle===vehicle),x=>x.amount);
-      if(base>0)sum+=amount*mine/base;
-      covered.add(month+"|"+city);
-    }
-    sum+=total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&String(x.date||"").slice(0,7)===month&&!covered.has(month+"|"+String(x.city||""))),x=>x.amount);
-    return sum;
   }
   function renderVehicleMonthlyEarnings(){
     const month=$("vehicleEarningsMonth")?.value||currentMonth(),vehicle=$("vehicleEarningsSelect")?.value||WHEEL_VEHICLES[0];
