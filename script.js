@@ -1404,6 +1404,9 @@ function dedupeVehicleSnapshots(records){
   $("leasingDate").value=todayISO();
   $("driverPeriod").value=currentMonth();
   $("vehicleCostDate").value=todayISO();
+  $("vehicleEarningsMonth").value=currentMonth();
+  $("vehicleEarningsMonth").addEventListener("change",renderVehicleMonthlyEarnings);
+  $("vehicleEarningsSelect").addEventListener("change",renderVehicleMonthlyEarnings);
   // Render local data immediately; cloud loading happens in the background.
   renderAll();
   initCloud();
