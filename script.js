@@ -915,7 +915,7 @@ function dedupeVehicleSnapshots(records){
         const rowDate=parseDateCell(row[3])||lastDate;
         if(rowDate)lastDate=rowDate;
         const tonnes=parseNum(row[16]),distance=parseNum(row[17]),rate=parseNum(row[19]);
-        const net=parseNum(row[20]);
+        const net=parseNum(row[grossIndex]);
         if(!(tonnes>0)||!(distance>0)||!(net>0))continue;
         if(!vehicle){issues.push({city,row:i+1,reason:"Не удалось сопоставить госномер: "+(plateRaw||"пусто")});continue;}
         if(!rowDate){issues.push({city,row:i+1,reason:"Не указана дата и её нельзя взять из предыдущей строки"});continue;}
