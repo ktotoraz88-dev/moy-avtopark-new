@@ -1338,7 +1338,7 @@ function dedupeVehicleSnapshots(records){
     if(amount<=0){toast("Укажите сумму общего чека больше нуля.");return;}
     const existing=db.repairs.filter(x=>x.category==="Колёса"&&x.allocationId);
     if(!window.confirm("Распределить "+money(amount)+" поровну на "+WHEEL_VEHICLES.length+" самосвалов и добавить "+WHEEL_VEHICLES.length+" расходов?"+(existing.length?"\nРанее добавленные общие чеки останутся без изменений.":"")))return;
-    const cents=Math.round(amount*100),base=Math.floor(cents/VEHICLES.length),remainder=cents-base*VEHICLES.length,allocationId=crypto.randomUUID();
+    const cents=Math.round(amount*100),base=Math.floor(cents/WHEEL_VEHICLES.length),remainder=cents-base*WHEEL_VEHICLES.length,allocationId=crypto.randomUUID();
     WHEEL_VEHICLES.forEach((vehicle,i)=>db.repairs.push({id:crypto.randomUUID(),vehicle,date,title:"Колёса",category:"Колёса",type:"wheel",amount:(base+(i<remainder?1:0))/100,description,allocationId,receiptTotal:cents/100}));
     save();$("wheelsReceiptMessage").textContent="Чек распределён строго между семью самосвалами: "+WHEEL_VEHICLES.length+" записей, всего "+money(cents/100)+".";
     toast("Расходы на колёса распределены между семью самосвалами.");
