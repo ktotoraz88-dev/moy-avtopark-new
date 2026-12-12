@@ -322,6 +322,9 @@ function dedupeVehicleSnapshots(records){
     $("financeTable").innerHTML=db.finance.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${x.type==="income"?"Доход":"Расход"}</td><td>${esc(x.category)}</td><td>${money(x.amount)}</td><td>${esc(x.description||"—")}</td><td><button class="text-btn" data-delete-record="finance" data-record-index="${db.finance.indexOf(x)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="7">Пока нет операций</td></tr>';
     $("leasingTable").innerHTML=db.leasing.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>"<tr><td>"+dateRu(x.date)+"</td><td>"+esc(x.vehicle)+"</td><td>"+money(x.amount)+"</td><td>"+esc(x.description||"—")+"</td><td><button class=\"text-btn\" data-delete-record=\"leasing\" data-record-index=\""+db.leasing.indexOf(x)+"\">Удалить</button></td></tr>").join("")||"<tr><td colspan=\"5\">Лизинговых платежей пока нет</td></tr>";
     $("repairTable").innerHTML=db.repairs.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")).map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${esc(x.title)}</td><td>${money(x.amount)}</td><td>${esc(x.description||"—")}</td><td><button class="text-btn" data-delete-record="repairs" data-record-index="${db.repairs.indexOf(x)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="6">Пока нет ремонтов</td></tr>';
+    const wheelRecords=db.repairs.filter(x=>x.category==="Колёса"||x.type==="wheel").slice().sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    $("wheelsTable").innerHTML=wheelRecords.map(x=>`<tr><td>${dateRu(x.date)}</td><td>${esc(x.vehicle)}</td><td>${money(x.amount)}</td><td>${esc(x.description||x.title||"—")}</td><td><button class="text-btn" data-delete-record="repairs" data-record-index="${db.repairs.indexOf(x)}">Удалить</button></td></tr>`).join("")||'<tr><td colspan="5">Расходов на колёса пока нет</td></tr>';
+    renderWheelsAllocationPreview();
     $("driverNameList").innerHTML=[...new Set(db.drivers.map(x=>String(x.name||"").trim()).filter(Boolean))].map(n=>'<option value="'+esc(n)+'"></option>').join("");
     $("driverTable").innerHTML=db.drivers.map((x,i)=>'<tr><td>'+esc(x.name)+'</td><td>'+esc(x.vehicle)+'</td><td>'+esc(x.phone||"—")+'</td><td>'+esc(x.period||"—")+'</td><td>'+(Number(x.amount)>0?money(x.amount):"—")+'</td><td>'+esc(x.status)+'</td><td><button class="text-btn" data-delete-driver="'+i+'">Удалить</button></td></tr>').join("")||'<tr><td colspan="7">Водители ещё не добавлены</td></tr>';
     $("maintenanceTable").innerHTML=db.maintenancePlans.map((p,i)=>{const mileage=Number(db.vehicles.find(v=>v.number===p.vehicle)?.mileage)||0,due=Number(p.lastKm)+Number(p.intervalKm),left=due-mileage,state=mileage<=0?"Нет пробега":left<=0?"Просрочено":left<=500?"Скоро":"В норме";return '<tr><td>'+esc(p.vehicle)+'</td><td>'+esc(p.title)+'</td><td>'+qty(due)+'</td><td>'+ (mileage>0?qty(left):"—")+'</td><td>'+state+'</td><td><button class="text-btn" data-delete-maintenance="'+i+'">Удалить</button></td></tr>';}).join("")||'<tr><td colspan="6">График ТО ещё не задан</td></tr>';
@@ -653,6 +656,13 @@ function dedupeVehicleSnapshots(records){
     if(changed)save();
     return changed;
   };
+  function renderWheelsAllocationPreview(){
+    const preview=$("wheelsAllocationPreview");if(!preview)return;
+    const amount=parseNum($("wheelsTotalAmount")?.value),count=VEHICLES.length;
+    if(amount<=0){preview.textContent="Введите сумму чека больше нуля.";return;}
+    const cents=Math.round(amount*100),base=Math.floor(cents/count),remainder=cents-base*count;
+    preview.innerHTML='<b>Предварительное распределение · '+money(cents/100)+'</b><div class="wheels-allocation-grid">'+VEHICLES.map((vehicle,i)=>'<div><span>'+esc(vehicle)+'</span><b>'+money((base+(i<remainder?1:0))/100)+'</b></div>').join("")+'</div>';
+  }
   function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",leasing:"Лизинг","vehicle-costs":"Документы и амортизация",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
   document.addEventListener("change",e=>{const input=e.target.closest("input[data-edit-trip-date]");if(!input)return;const id=String(input.dataset.editTripDate||""),date=String(input.value||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("Укажите корректную дату рейса.");return;}const trip=db.trips.find(x=>String(x.id)===id);if(!trip){toast("Рейс не найден. Обновите список.");return;}trip.date=date;save();toast("Дата рейса изменена на "+dateRu(date)+".");});
@@ -728,6 +738,8 @@ function dedupeVehicleSnapshots(records){
     save();$("tripMessage").textContent=count===1?"Рейс сохранён.":"Добавлено рейсов: "+count;toast(count===1?"Рейс добавлен.":"Добавлено рейсов: "+count);
   };
   $("driverVehicle").addEventListener("change",()=>{});
+  $("wheelsReceiptDate").value=todayISO();
+  renderWheelsAllocationPreview();
   $("maintenanceVehicle").value=selectedVehicle;
   $("maintenanceLastKm").placeholder="Текущий GPS-пробег: "+(db.vehicles.find(v=>v.number===selectedVehicle)?.mileage||"нет данных");
   $("fuelControlMonth").addEventListener("change",renderFuelControl);
@@ -1319,6 +1331,22 @@ function dedupeVehicleSnapshots(records){
   $("addUnexpectedExpense").onclick=()=>{const category=$("unexpectedCategory").value.trim(),amount=parseNum($("unexpectedAmount").value);if(!category||amount<=0){toast("Укажите статью и сумму внезапного расхода.");return;}db.finance.push({id:crypto.randomUUID(),vehicle:$("unexpectedVehicle").value,type:"expense",category:"Внезапный расход: "+category,amount,date:$("unexpectedDate").value||todayISO(),description:$("unexpectedDescription").value.trim()});save();$("unexpectedCategory").value="";$("unexpectedAmount").value="";$("unexpectedDescription").value="";toast("Внезапный расход добавлен в расходы.");};
   $("addDriver").onclick=()=>{const name=$("driverName").value.trim();if(!name){toast("Введите или выберите ФИО водителя.");return;}const period=$("driverPeriod").value||currentMonth(),vehicleNumber=$("driverVehicle").value,amount=parseNum($("driverAmount").value),phone=$("driverPhone").value.trim(),status=$("driverStatus").value;if(amount<0){toast("Сумма выплаты не может быть отрицательной.");return;}db.drivers.push({id:crypto.randomUUID(),name,vehicle:vehicleNumber,phone,period,amount,status});if(amount>0)db.finance.push({id:crypto.randomUUID(),vehicle:vehicleNumber,type:"expense",category:"Зарплата водителя",amount,date:period+"-01",description:name+" — фактическая выплата за "+period});save();$("driverName").value="";$("driverPhone").value="";$("driverAmount").value="";toast("Водитель добавлен; фактическая выплата за "+period+": "+money(amount));};
   $("addMaintenance").onclick=()=>{const title=$("maintenanceTitle").value.trim(),interval=parseNum($("maintenanceInterval").value),lastKm=parseNum($("maintenanceLastKm").value);if(!title||interval<=0){toast("Укажите работу и интервал ТО.");return;}const vehicle=$("maintenanceVehicle").value;db.maintenancePlans=db.maintenancePlans.filter(p=>!(p.vehicle===vehicle&&p.title.toLowerCase()===title.toLowerCase()));db.maintenancePlans.push({vehicle,title,intervalKm:interval,lastKm});save();$("maintenanceTitle").value="";$("maintenanceInterval").value="";$("maintenanceLastKm").value="";toast("График ТО сохранён.");};
+  $("wheelsTotalAmount").addEventListener("input",renderWheelsAllocationPreview);
+  $("allocateWheelsReceipt").onclick=()=>{
+    const amount=parseNum($("wheelsTotalAmount").value),date=$("wheelsReceiptDate").value||todayISO(),description=$("wheelsReceiptDescription").value.trim()||"Общий чек за колёса";
+    if(amount<=0){toast("Укажите сумму общего чека больше нуля.");return;}
+    const existing=db.repairs.filter(x=>x.category==="Колёса"&&x.allocationId);
+    if(!window.confirm("Распределить "+money(amount)+" поровну на "+VEHICLES.length+" машин и добавить "+VEHICLES.length+" расходов?"+(existing.length?"\nРанее добавленные общие чеки останутся без изменений.":"")))return;
+    const cents=Math.round(amount*100),base=Math.floor(cents/VEHICLES.length),remainder=cents-base*VEHICLES.length,allocationId=crypto.randomUUID();
+    VEHICLES.forEach((vehicle,i)=>db.repairs.push({id:crypto.randomUUID(),vehicle,date,title:"Колёса",category:"Колёса",type:"wheel",amount:(base+(i<remainder?1:0))/100,description,allocationId,receiptTotal:cents/100}));
+    save();$("wheelsReceiptMessage").textContent="Чек распределён: "+VEHICLES.length+" записей, всего "+money(cents/100)+".";
+    toast("Расходы на колёса распределены по всем машинам.");
+  };
+  document.querySelectorAll("[data-repair-tab]").forEach(button=>button.addEventListener("click",()=>{
+    const tab=button.dataset.repairTab;
+    document.querySelectorAll("[data-repair-tab]").forEach(x=>x.classList.toggle("active",x===button));
+    $("repairPanelRepairs").hidden=tab!=="repairs";$("repairPanelWheels").hidden=tab!=="wheels";
+  }));
   $("addRepair").onclick=()=>{const title=$("repairTitle").value.trim(),amount=parseNum($("repairAmount").value);if(!title){toast("Укажите вид работ.");return;}db.repairs.push({vehicle:$("repairVehicle").value,date:$("repairDate").value||todayISO(),title,amount,description:$("repairDescription").value});save();$("repairTitle").value="";$("repairAmount").value="";$("repairDescription").value="";toast("Ремонт добавлен.");};
   function downloadCSV(name,rows){const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(";")).join("\r\n");const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();URL.revokeObjectURL(a.href);}
   function exportRows(type){
