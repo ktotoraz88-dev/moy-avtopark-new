@@ -659,7 +659,7 @@ function dedupeVehicleSnapshots(records){
   function renderWheelsAllocationPreview(){
     const preview=$("wheelsAllocationPreview");if(!preview)return;
     const amount=parseNum($("wheelsTotalAmount")?.value),count=VEHICLES.length;
-    if(amount<=0){preview.textContent="Введите сумму чека больше нуля.";return;}
+    if(amount<=0){preview.textContent="Введите сумму чека, чтобы увидеть распределение.";return;}
     const cents=Math.round(amount*100),base=Math.floor(cents/count),remainder=cents-base*count;
     preview.innerHTML='<b>Предварительное распределение · '+money(cents/100)+'</b><div class="wheels-allocation-grid">'+VEHICLES.map((vehicle,i)=>'<div><span>'+esc(vehicle)+'</span><b>'+money((base+(i<remainder?1:0))/100)+'</b></div>').join("")+'</div>';
   }
