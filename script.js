@@ -205,7 +205,7 @@ function dedupeVehicleSnapshots(records){
   function sumRepair(v){return total(vRepairs(v),x=>x.amount);}
   function sumFin(v,type){return total(vFinance(v,type),x=>x.amount);}
   const OVERHEAD_RATE=0.15;
-  function isTripSummaryRow(x){return String(x?.objectCode||x?.object_code||"").trim().toUpperCase()==="ИТОГО";}
+  function isTripSummaryRow(x){const code=String(x?.objectCode||x?.object_code||"").trim().toUpperCase();if(code==="ИТОГО")return true;const source=String(x?.source||"").trim().toLowerCase(),rate=Number(x?.rate)||0,tonnes=Number(x?.tonnes)||0,order=String(x?.orderNo||x?.order_no||"").trim(),route=String(x?.from||"").trim();return source==="excel-register"&&rate===0&&tonnes>0&&!order&&(route==="—"||!route);}
   function tripCityKey(city){return ({'Заинск':'zainsk','Альметьевск':'almetyevsk','Бугульма':'bugulma','Азнакаево':'aznakaevo'})[String(city||'').trim()]||'';}
   function tripRevenueForVehicle(vehicle){const locked=new Map((db.tripTotals||[]).map(x=>[String(x.period)+'|'+String(x.city),Number(x.amount)||0]));let sum=0;const covered=new Set();for(const [key,amount] of locked){const [period,cityKey]=key.split('|'),city=Object.keys({'Заинск':'zainsk','Альметьевск':'almetyevsk','Бугульма':'bugulma','Азнакаево':'aznakaevo'}).find(name=>tripCityKey(name)===cityKey);if(!city)continue;const group=db.trips.filter(x=>!isTripSummaryRow(x)&&x.city===city&&String(x.date||'').slice(0,7)===period),base=total(group,x=>x.amount),mine=total(group.filter(x=>x.vehicle===vehicle),x=>x.amount);if(base>0)sum+=amount*mine/base;covered.add(period+'|'+city);}sum+=total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&!covered.has(String(x.date||'').slice(0,7)+'|'+String(x.city||''))),x=>x.amount);return sum;}
   function tripRevenueTotal(){const locked=new Set((db.tripTotals||[]).map(x=>String(x.period)+'|'+String(x.city)));const imported=total(db.trips.filter(x=>!isTripSummaryRow(x)&&!locked.has(String(x.date||'').slice(0,7)+'|'+String(x.city||''))),x=>x.amount);return imported+total(db.tripTotals||[],x=>x.amount);}
@@ -1390,7 +1390,7 @@ function dedupeVehicleSnapshots(records){
     const r=reportRange(),pick=(a,v)=>a.filter(x=>(!v||x.vehicle===v)&&inReportRange(x,r));
     const headers=["Машина","Топливо, л","Топливо, ₽","Штрафы, ₽","Комиссии, ₽","Ремонты, ₽","Документы и прочее, ₽","Лизинг, ₽","Амортизация (оценка), ₽","Накладные, ₽","Доходы, ₽","Расходы, ₽","Результат, ₽"];
     const rows=[headers,...VEHICLES.map(v=>{
-      const trips=pick(db.trips,v),fuel=pick(db.fuel,v),fines=pick(db.fines,v),fin=pick(db.finance,v),repairs=pick(db.repairs,v),leases=pick(db.leasing,v),costs=pick(db.vehicleCosts,v);
+      const trips=pick(db.trips,v).filter(x=>!isTripSummaryRow(x)),fuel=pick(db.fuel,v),fines=pick(db.fines,v),fin=pick(db.finance,v),repairs=pick(db.repairs,v),leases=pick(db.leasing,v),costs=pick(db.vehicleCosts,v);
       const income=total(fin.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount),overhead=income*OVERHEAD_RATE;
       const fuelCost=total(fuel,x=>x.amount),fine=total(fines.filter(x=>x.type==="fine"),x=>x.amount),commission=total(fines.filter(x=>x.type==="commission"),x=>x.amount),repair=total(repairs,x=>x.amount),lease=total(leases,x=>x.amount),vehicleCosts=total(costs,x=>x.amount),depreciation=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
       const expenses=total(fin.filter(x=>x.type==="expense"),x=>x.amount)+fuelCost+fine+commission+repair+vehicleCosts+lease+depreciation+overhead;
