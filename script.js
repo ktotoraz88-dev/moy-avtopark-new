@@ -610,7 +610,7 @@ function dedupeVehicleSnapshots(records){
     $("financeBreakdownExport").onclick=()=>downloadCSV("finance-breakdown.csv",[["Дата","Машина","Раздел","Статья/описание","Сумма"],...rows]);
   }
   function renderFinanceStats(){
-    const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount)+total(db.trips,x=>x.amount);
+    const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount)+tripRevenueTotal();
     const leasing=total(db.leasing,x=>x.amount);
     const expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+overheadTotal()+leasing+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
     const result=income-expenses,resultWithoutLeasing=result+leasing;
