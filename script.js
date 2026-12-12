@@ -576,18 +576,18 @@ function dedupeVehicleSnapshots(records){
     rows.push(["Накладные расходы 15%","Все машины","15% от доходов за день","",dayIncome*OVERHEAD_RATE]);downloadCSV("otchet-"+date+".csv",rows);
   }
   function renderFinanceBreakdownUnsafe(){
-    const cats=["Финансовые расходы","Топливо","Штрафы","Комиссии","Ремонты","Лизинг","Документы и прочее","Амортизация (расчёт)","Накладные 15%"];
-    const vals={"Финансовые расходы":total(financeExpenseRows(db.finance),x=>x.amount),"Топливо":total(db.fuel,x=>x.amount),"Штрафы":total(db.fines.filter(x=>x.type==="fine"),x=>x.amount),"Комиссии":total(db.fines.filter(x=>x.type==="commission"),x=>x.amount),"Ремонты":total(db.repairs,x=>x.amount),"Лизинг":total(db.leasing,x=>x.amount),"Документы и прочее":total(db.vehicleCosts,x=>x.amount),"Амортизация (расчёт)":totalDepreciationAll(),"Накладные 15%":overheadTotal()};
+    const cats=["Финансовые расходы","Ремонты","Лизинг","Документы и прочее","Амортизация (расчёт)","Накладные 15%"];
+    const vals={"Финансовые расходы":total(financeExpenseRows(db.finance),x=>x.amount),"Ремонты":total(db.repairs,x=>x.amount),"Лизинг":total(db.leasing,x=>x.amount),"Документы и прочее":total(db.vehicleCosts,x=>x.amount),"Амортизация (расчёт)":totalDepreciationAll(),"Накладные 15%":overheadTotal()};
     const totalExpenses=Object.values(vals).reduce((a,b)=>a+b,0);
     $("financeBreakdownCategories").innerHTML=cats.map(c=>'<tr><td>'+esc(c)+'</td><td><b>'+money(vals[c]||0)+'</b></td></tr>').join("")+'<tr><th>ИТОГО РАСХОДЫ</th><th>'+money(totalExpenses)+'</th></tr><tr><th>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</th><th>'+money(revenueTotal()-totalExpenses)+'</th></tr><tr><th>РЕЗУЛЬТАТ БЕЗ ЛИЗИНГА</th><th>'+money(revenueTotal()-totalExpenses+(vals["Лизинг"]||0))+'</th></tr>';
-    const calc=v=>{const fin=sumFin(v,"expense"),fuel=sumFuel(v),fine=sumFine(v,"fine"),comm=sumFine(v,"commission"),rep=sumRepair(v),lease=sumLeasing(v),cost=sumVehicleCosts(v),dep=depreciationForAll(v),inc=sumFin(v,"income")+tripRevenueForVehicle(v),oh=inc*OVERHEAD_RATE;return {fin,fuel,fine,comm,rep,lease,cost,dep,oh,inc,exp:fin+fuel+fine+comm+rep+lease+cost+dep+oh,expWithoutLease:fin+fuel+fine+comm+rep+cost+dep+oh};};
+    const calc=v=>{const fin=total(financeExpenseRows(vFinance(v)),x=>x.amount),rep=sumRepair(v),lease=sumLeasing(v),cost=sumVehicleCosts(v),dep=depreciationForAll(v),inc=sumFin(v,"income")+tripRevenueForVehicle(v),oh=inc*OVERHEAD_RATE;return {fin,rep,lease,cost,dep,oh,inc,exp:fin+rep+lease+cost+dep+oh,expWithoutLease:fin+rep+cost+dep+oh};};
     $("financeBreakdownVehicles").innerHTML=VEHICLES.map(v=>{const x=calc(v),result=x.inc-x.exp,resultNoLease=x.inc-x.expWithoutLease;return '<tr><td><b>'+esc(v)+'</b></td><td>'+money(x.fin)+'</td><td>'+money(x.fuel)+'</td><td>'+money(x.fine)+'</td><td>'+money(x.comm)+'</td><td>'+money(x.rep)+'</td><td>'+money(x.lease)+'</td><td>'+money(x.cost)+'</td><td>'+money(x.dep)+'</td><td>'+money(x.oh)+'</td><td><b>'+money(x.exp)+'</b></td><td class="'+(result>=0?"positive":"negative")+'">'+money(result)+'</td><td class="'+(resultNoLease>=0?"positive":"negative")+'">'+money(resultNoLease)+'</td></tr>';}).join("");
     const picker=$("financeVehicleSelect");
     const renderVehicleDetail=()=>{
       const v=picker?.value||VEHICLES[0],x=calc(v),result=x.inc-x.exp,resultNoLease=x.inc-x.expWithoutLease;
       const panel=$("financeVehicleResult");
       if(panel)panel.innerHTML='<div class="finance-big-card"><span>МАШИНА '+esc(v)+'</span><strong>'+money(result)+'</strong><small>Результат с лизингом</small></div><div class="finance-big-card '+(resultNoLease>=0?"profit":"loss")+'"><span>БЕЗ ЛИЗИНГА</span><strong>'+money(resultNoLease)+'</strong><small>'+(resultNoLease>=0?'Прибыль':'Убыток')+'</small></div><div class="finance-mini-grid"><div><span>Доходы</span><b>'+money(x.inc)+'</b></div><div><span>Расходы с лизингом</span><b>'+money(x.exp)+'</b></div></div>';
-      const cats=[["Доходы",x.inc],["Финансовые расходы",x.fin],["Топливо",x.fuel],["Штрафы",x.fine],["Комиссии",x.comm],["Ремонты",x.rep],["Лизинг",x.lease],["Документы и прочее",x.cost],["Амортизация",x.dep],["Накладные 15%",x.oh],["Финансовый результат без лизинга",resultNoLease]];
+      const cats=[["Доходы",x.inc],["Финансовые расходы",x.fin],["Ремонты",x.rep],["Лизинг",x.lease],["Документы и прочее",x.cost],["Амортизация",x.dep],["Накладные 15%",x.oh],["Финансовый результат без лизинга",resultNoLease]];
       const body=$("financeVehicleCategories");
       if(body)body.innerHTML=cats.map(([name,value])=>'<tr><td>'+name+'</td><td><b>'+money(value)+'</b></td></tr>').join("")+'<tr><th>Чистый результат</th><th class="'+(result>=0?'positive':'negative')+'">'+money(result)+'</th></tr>';
     };
@@ -601,8 +601,6 @@ function dedupeVehicleSnapshots(records){
     $("financeLossVehicles").innerHTML=lossRows.map(summaryRow).join("")||'<tr><td colspan="4">Убыточных машин нет.</td></tr>';
     const rows=[];
     for(const x of financeExpenseRows(db.finance))rows.push([x.date,x.vehicle,"Финансы",x.category+" · "+(x.description||""),x.amount]);
-    for(const x of db.fuel)rows.push([x.date,x.vehicle,"Топливо",(x.product||"ДТ")+" · "+(x.station||x.description||""),x.amount]);
-    for(const x of db.fines)rows.push([x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.description||"",x.amount]);
     for(const x of db.repairs)rows.push([x.date,x.vehicle,"Ремонт",(x.title||"")+" · "+(x.description||""),x.amount]);
     for(const x of db.leasing)rows.push([x.date,x.vehicle,"Лизинг",x.description||"Платёж",x.amount]);
     for(const x of db.vehicleCosts)rows.push([x.date,x.vehicle,"Документы/прочее",(x.category||"")+" · "+(x.description||""),x.amount]);
@@ -614,10 +612,10 @@ function dedupeVehicleSnapshots(records){
   function renderFinanceStats(){
     const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount)+tripRevenueTotal();
     const leasing=total(db.leasing,x=>x.amount);
-    const expenses=total(financeExpenseRows(db.finance),x=>x.amount)+overheadTotal()+leasing+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
+    const expenses=total(financeExpenseRows(db.finance),x=>x.amount)+overheadTotal()+leasing+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
     const result=income-expenses,resultWithoutLeasing=result+leasing;
     const headline=$("financeHeadline");
-    if(headline)headline.innerHTML='<div class="finance-big-card"><span>ОБЩИЙ ДОХОД</span><strong>'+money(income)+'</strong><small>Поступления и оплаченные рейсы</small></div><div class="finance-big-card"><span>ОБЩИЙ РАСХОД</span><strong>'+money(expenses)+'</strong><small>Топливо, лизинг, ремонты, штрафы и прочие затраты</small></div><div class="finance-big-card '+(result>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</span><strong>'+money(result)+'</strong><small>С учётом лизинга</small></div><div class="finance-big-card '+(resultWithoutLeasing>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ БЕЗ ЛИЗИНГА</span><strong>'+money(resultWithoutLeasing)+'</strong><small>Доходы минус расходы, кроме лизинга</small></div>';
+    if(headline)headline.innerHTML='<div class="finance-big-card"><span>ОБЩИЙ ДОХОД</span><strong>'+money(income)+'</strong><small>Поступления и оплаченные рейсы</small></div><div class="finance-big-card"><span>ОБЩИЙ РАСХОД</span><strong>'+money(expenses)+'</strong><small>Финансовые расходы, ремонты, лизинг и прочие затраты</small></div><div class="finance-big-card '+(result>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</span><strong>'+money(result)+'</strong><small>С учётом лизинга</small></div><div class="finance-big-card '+(resultWithoutLeasing>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ БЕЗ ЛИЗИНГА</span><strong>'+money(resultWithoutLeasing)+'</strong><small>Доходы минус расходы, кроме лизинга</small></div>';
     const el=$("financeStats");
     if(el)el.innerHTML=[cardStat("Рейсы",db.trips.length,"Учтено рейсов","⇄"),cardStat("Финансовые операции",db.finance.filter(x=>!isDriverSalary(x)).length,"Поступления и расходы","▤"),cardStat("Амортизация",money(totalDepreciationAll()),"Расчёт по пробегу","↘")].join("");
     const status=$("financeRenderStatus");
