@@ -454,6 +454,27 @@ function dedupeVehicleSnapshots(records){
     const d=String(x.date||"").slice(0,10);
     return !r.invalid&&d.length===10&&d>=r.from&&d<=r.to;
   }
+  function tripRevenueForVehicleMonth(vehicle,month){
+    const locked=new Map((db.tripTotals||[]).filter(x=>String(x.period)===month).map(x=>[String(x.period)+"|"+String(x.city),Number(x.amount)||0]));
+    let sum=0;const covered=new Set();
+    for(const [key,amount] of locked){
+      const [,cityKey]=key.split("|"),city=Object.keys({"Заинск":"zainsk","Альметьевск":"almetyevsk","Бугульма":"bugulma","Азнакаево":"aznakaevo"}).find(name=>tripCityKey(name)===cityKey);
+      if(!city)continue;
+      const group=db.trips.filter(x=>x.city===city&&String(x.date||"").slice(0,7)===month),base=total(group,x=>x.amount),mine=total(group.filter(x=>x.vehicle===vehicle),x=>x.amount);
+      if(base>0)sum+=amount*mine/base;
+      covered.add(month+"|"+city);
+    }
+    sum+=total(db.trips.filter(x=>x.vehicle===vehicle&&String(x.date||"").slice(0,7)===month&&!covered.has(month+"|"+String(x.city||""))),x=>x.amount);
+    return sum;
+  }
+  function renderVehicleMonthlyEarnings(){
+    const month=$("vehicleEarningsMonth")?.value||currentMonth(),vehicle=$("vehicleEarningsSelect")?.value||WHEEL_VEHICLES[0];
+    const trips=db.trips.filter(x=>x.vehicle===vehicle&&String(x.date||"").slice(0,7)===month);
+    const tripIncome=tripRevenueForVehicleMonth(vehicle,month);
+    const otherIncome=total(db.finance.filter(x=>x.vehicle===vehicle&&x.type==="income"&&String(x.date||"").slice(0,7)===month),x=>x.amount);
+    const income=tripIncome+otherIncome,target=$("vehicleEarningsStats");if(!target)return;
+    target.innerHTML=[cardStat("Заработок за месяц",money(income),vehicle+" · "+month,"₽"),cardStat("Доход по рейсам",money(tripIncome),trips.length+" записей о рейсах","↗"),cardStat("Прочие поступления",money(otherIncome),"Доходы из раздела «Финансы»","＋")].join("");
+  }
   function renderReportRange(){
     const r=reportRange();
     for(const [id,show] of [["reportYearWrap",r.mode==="year"],["reportMonthWrap",r.mode==="month"],["reportDayWrap",r.mode==="day"],["reportFromWrap",r.mode==="custom"],["reportToWrap",r.mode==="custom"]]){
@@ -627,6 +648,7 @@ function dedupeVehicleSnapshots(records){
     safeRender("уведомления",renderFleetAlerts);
     safeRender("месячный отчёт",renderMonthlyReport);
     safeRender("отчёт",renderReportRange);
+    safeRender("заработок машины за месяц",renderVehicleMonthlyEarnings);
   }
   window.updateFleetMileageFromGps = function(records){
     if(!Array.isArray(records)||!records.length)return 0;
@@ -1382,6 +1404,9 @@ function dedupeVehicleSnapshots(records){
   $("leasingDate").value=todayISO();
   $("driverPeriod").value=currentMonth();
   $("vehicleCostDate").value=todayISO();
+  $("vehicleEarningsMonth").value=currentMonth();
+  $("vehicleEarningsMonth").addEventListener("change",renderVehicleMonthlyEarnings);
+  $("vehicleEarningsSelect").addEventListener("change",renderVehicleMonthlyEarnings);
   // Render local data immediately; cloud loading happens in the background.
   renderAll();
   initCloud();
