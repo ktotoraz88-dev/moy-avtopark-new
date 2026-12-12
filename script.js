@@ -534,7 +534,7 @@ function dedupeVehicleSnapshots(records){
     const fuel=db.fuel.filter(x=>String(x.date||"").slice(0,7)===month),fines=db.fines.filter(x=>String(x.date||"").slice(0,7)===month);
     const finance=db.finance.filter(x=>String(x.date||"").slice(0,7)===month&&!isDriverSalary(x)),repairs=db.repairs.filter(x=>String(x.date||"").slice(0,7)===month),vehicleCosts=vehicleCostsForMonth(month);
     const income=total(finance.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount),overhead=income*OVERHEAD_RATE,depreciation=totalDepreciationForMonth(month);
-    const expense=total(finance.filter(x=>x.type==="expense"),x=>x.amount)+total(fuel,x=>x.amount)+total(fines,x=>x.amount)+total(repairs,x=>x.amount)+total(leasing,x=>x.amount)+total(vehicleCosts,x=>x.amount)+depreciation+overhead;
+    const expense=total(financeExpenseRows(finance),x=>x.amount)+total(fuel,x=>x.amount)+total(fines,x=>x.amount)+total(repairs,x=>x.amount)+total(leasing,x=>x.amount)+total(vehicleCosts,x=>x.amount)+depreciation+overhead;
     return {income,expense,overhead,depreciation,leasing,trips,fuel,fines,finance,repairs,vehicleCosts};
   }
   function renderMonthlyReport(){
@@ -614,7 +614,7 @@ function dedupeVehicleSnapshots(records){
   function renderFinanceStats(){
     const income=total(db.finance.filter(x=>x.type==="income"),x=>x.amount)+tripRevenueTotal();
     const leasing=total(db.leasing,x=>x.amount);
-    const expenses=total(db.finance.filter(x=>x.type==="expense"),x=>x.amount)+overheadTotal()+leasing+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
+    const expenses=total(financeExpenseRows(db.finance),x=>x.amount)+overheadTotal()+leasing+total(db.fuel,x=>x.amount)+total(db.fines,x=>x.amount)+total(db.repairs,x=>x.amount)+total(db.vehicleCosts,x=>x.amount)+totalDepreciationAll();
     const result=income-expenses,resultWithoutLeasing=result+leasing;
     const headline=$("financeHeadline");
     if(headline)headline.innerHTML='<div class="finance-big-card"><span>ОБЩИЙ ДОХОД</span><strong>'+money(income)+'</strong><small>Поступления и оплаченные рейсы</small></div><div class="finance-big-card"><span>ОБЩИЙ РАСХОД</span><strong>'+money(expenses)+'</strong><small>Топливо, лизинг, ремонты, штрафы и прочие затраты</small></div><div class="finance-big-card '+(result>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ</span><strong>'+money(result)+'</strong><small>С учётом лизинга</small></div><div class="finance-big-card '+(resultWithoutLeasing>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ БЕЗ ЛИЗИНГА</span><strong>'+money(resultWithoutLeasing)+'</strong><small>Доходы минус расходы, кроме лизинга</small></div>';
@@ -1395,7 +1395,7 @@ function dedupeVehicleSnapshots(records){
       const trips=pick(db.trips,v).filter(x=>!isTripSummaryRow(x)),fuel=pick(db.fuel,v),fines=pick(db.fines,v),fin=pick(db.finance,v),repairs=pick(db.repairs,v),leases=pick(db.leasing,v),costs=pick(db.vehicleCosts,v);
       const income=total(fin.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount),overhead=income*OVERHEAD_RATE;
       const fuelCost=total(fuel,x=>x.amount),fine=total(fines.filter(x=>x.type==="fine"),x=>x.amount),commission=total(fines.filter(x=>x.type==="commission"),x=>x.amount),repair=total(repairs,x=>x.amount),lease=total(leases,x=>x.amount),vehicleCosts=total(costs,x=>x.amount),depreciation=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
-      const expenses=total(fin.filter(x=>x.type==="expense"),x=>x.amount)+fuelCost+fine+commission+repair+vehicleCosts+lease+depreciation+overhead;
+      const expenses=total(financeExpenseRows(fin),x=>x.amount)+fuelCost+fine+commission+repair+vehicleCosts+lease+depreciation+overhead;
       return [v,total(fuel,x=>x.quantity),fuelCost,fine,commission,repair,vehicleCosts,lease,depreciation,overhead,income,expenses,income-expenses];
     })];
     downloadCSV("otchet-avtopark-"+r.from+"-"+r.to+".csv",rows);
