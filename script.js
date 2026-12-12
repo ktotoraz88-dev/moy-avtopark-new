@@ -287,7 +287,7 @@ function dedupeVehicleSnapshots(records){
     const categories=[
       ["Топливо",sumFuel(v)],["Штрафы",sumFine(v,"fine")],["Комиссии",sumFine(v,"commission")],
       ["Ремонты",sumRepair(v)],["Лизинг",sumLeasing(v)],["Документы и прочее",sumVehicleCosts(v)],
-      ["Зарплата водителя",driverSalaryTotal],["Прочие финансовые расходы",financeExpenses-ledgerSalaryTotal],["Амортизация (оценка)",depreciation],["Накладные 15%",overhead]
+      ["Зарплата водителя",driverSalaryTotal],["Прочие финансовые расходы",financeExpenses],["Амортизация (оценка)",depreciation],["Накладные 15%",overhead]
     ];
     const expenseTotal=categories.reduce((a,x)=>a+x[1],0);
     const operations=[
