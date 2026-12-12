@@ -1377,7 +1377,7 @@ function dedupeVehicleSnapshots(records){
     let rows=[];
     if(type==="fuel")rows=[["Дата","Машина","Топливо","Литры","Цена за литр","Сумма","АЗС"],...db.fuel.map(x=>[x.date,x.vehicle,x.product,x.quantity,x.unitPrice,x.amount,x.station])];
     else if(type==="fines")rows=[["Дата","Машина","Тип","Сумма","Описание"],...db.fines.map(x=>[x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.amount,x.description])];
-    else if(type==="finance")rows=[["Дата","Машина","Тип","Категория","Сумма","Комментарий"],...db.finance.map(x=>[x.date,x.vehicle,x.type,x.category,x.amount,x.description])];
+    else if(type==="finance")rows=[["Дата","Машина","Тип","Категория","Сумма","Комментарий"],...db.finance.filter(x=>!isDriverSalary(x)).map(x=>[x.date,x.vehicle,x.type,x.category,x.amount,x.description])];
     else if(type==="repairs")rows=[["Дата","Машина","Работы","Стоимость","Комментарий"],...db.repairs.map(x=>[x.date,x.vehicle,x.title,x.amount,x.description])];
     else if(type==="trips")rows=[["Дата","Машина","Водитель","Место проведения / пункт","Количество","Единица","Доход, ₽"],...db.trips.map(x=>{const unit=x.quantityUnit||(x.calculationType==="hours"?"hours":"km");return [x.date,x.vehicle,x.driver,x.from,unit==="hours"?x.hours:x.mileage,unit==="hours"?"Часы":"КМ",x.amount];})];
     else if(type==="vehicleCosts")rows=[["Дата","Машина","Категория","Сумма, ₽","Действует до","Описание"],...db.vehicleCosts.map(x=>[x.date,x.vehicle,x.category,x.amount,x.validUntil,x.description])];
