@@ -7,6 +7,7 @@
   const SHARED_FLEET_ID = "00000000-0000-4000-8000-000000000001";
   let cloudTimer = null, cloudBusy = false, cloudReady = false, cloudUpdatedAt = "";
   const VEHICLES = ["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
+  const WHEEL_VEHICLES = ["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
   const $ = id => document.getElementById(id);
   window.addEventListener("error",e=>{const el=document.getElementById("cloudStatus");if(el&&el.textContent.includes("Подключ"))el.textContent="Ошибка запуска JavaScript: "+(e.message||"неизвестная ошибка");});
   window.addEventListener("unhandledrejection",e=>{const el=document.getElementById("cloudStatus");if(el&&el.textContent.includes("Подключ"))el.textContent="Ошибка JavaScript Promise: "+(e.reason?.message||String(e.reason||"неизвестная ошибка"));});
@@ -658,10 +659,10 @@ function dedupeVehicleSnapshots(records){
   };
   function renderWheelsAllocationPreview(){
     const preview=$("wheelsAllocationPreview");if(!preview)return;
-    const amount=parseNum($("wheelsTotalAmount")?.value),count=VEHICLES.length;
+    const amount=parseNum($("wheelsTotalAmount")?.value),count=WHEEL_VEHICLES.length;
     if(amount<=0){preview.textContent="Введите сумму чека, чтобы увидеть распределение.";return;}
     const cents=Math.round(amount*100),base=Math.floor(cents/count),remainder=cents-base*count;
-    preview.innerHTML='<b>Предварительное распределение · '+money(cents/100)+'</b><div class="wheels-allocation-grid">'+VEHICLES.map((vehicle,i)=>'<div><span>'+esc(vehicle)+'</span><b>'+money((base+(i<remainder?1:0))/100)+'</b></div>').join("")+'</div>';
+    preview.innerHTML='<b>Предварительное распределение · '+money(cents/100)+'</b><div class="wheels-allocation-grid">'+WHEEL_VEHICLES.map((vehicle,i)=>'<div><span>'+esc(vehicle)+'</span><b>'+money((base+(i<remainder?1:0))/100)+'</b></div>').join("")+'</div>';
   }
   function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",leasing:"Лизинг","vehicle-costs":"Документы и амортизация",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
@@ -1336,11 +1337,11 @@ function dedupeVehicleSnapshots(records){
     const amount=parseNum($("wheelsTotalAmount").value),date=$("wheelsReceiptDate").value||todayISO(),description=$("wheelsReceiptDescription").value.trim()||"Общий чек за колёса";
     if(amount<=0){toast("Укажите сумму общего чека больше нуля.");return;}
     const existing=db.repairs.filter(x=>x.category==="Колёса"&&x.allocationId);
-    if(!window.confirm("Распределить "+money(amount)+" поровну на "+VEHICLES.length+" машин и добавить "+VEHICLES.length+" расходов?"+(existing.length?"\nРанее добавленные общие чеки останутся без изменений.":"")))return;
-    const cents=Math.round(amount*100),base=Math.floor(cents/VEHICLES.length),remainder=cents-base*VEHICLES.length,allocationId=crypto.randomUUID();
-    VEHICLES.forEach((vehicle,i)=>db.repairs.push({id:crypto.randomUUID(),vehicle,date,title:"Колёса",category:"Колёса",type:"wheel",amount:(base+(i<remainder?1:0))/100,description,allocationId,receiptTotal:cents/100}));
-    save();$("wheelsReceiptMessage").textContent="Чек распределён: "+VEHICLES.length+" записей, всего "+money(cents/100)+".";
-    toast("Расходы на колёса распределены по всем машинам.");
+    if(!window.confirm("Распределить "+money(amount)+" поровну на "+WHEEL_VEHICLES.length+" самосвалов и добавить "+WHEEL_VEHICLES.length+" расходов?"+(existing.length?"\nРанее добавленные общие чеки останутся без изменений.":"")))return;
+    const cents=Math.round(amount*100),base=Math.floor(cents/WHEEL_VEHICLES.length),remainder=cents-base*WHEEL_VEHICLES.length,allocationId=crypto.randomUUID();
+    WHEEL_VEHICLES.forEach((vehicle,i)=>db.repairs.push({id:crypto.randomUUID(),vehicle,date,title:"Колёса",category:"Колёса",type:"wheel",amount:(base+(i<remainder?1:0))/100,description,allocationId,receiptTotal:cents/100}));
+    save();$("wheelsReceiptMessage").textContent="Чек распределён строго между семью самосвалами: "+WHEEL_VEHICLES.length+" записей, всего "+money(cents/100)+".";
+    toast("Расходы на колёса распределены между семью самосвалами.");
   };
   document.querySelectorAll("[data-repair-tab]").forEach(button=>button.addEventListener("click",()=>{
     const tab=button.dataset.repairTab;
