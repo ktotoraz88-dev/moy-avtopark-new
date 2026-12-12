@@ -214,9 +214,9 @@ function dedupeVehicleSnapshots(records){
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
   function sumVehicleCosts(v){return total(db.vehicleCosts.filter(x=>x.vehicle===v),x=>x.amount);}
   function depreciationRate(v){return Math.max(0,Number(db.depreciationRates?.[v])||0);}
-  function tripMileageForMonth(v,month){return total(db.trips.filter(x=>x.vehicle===v&&String(x.date||"").slice(0,7)===month),x=>Math.max(0,Number(x.mileage)||0));}
+  function tripMileageForMonth(v,month){return total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===v&&String(x.date||"").slice(0,7)===month),x=>Math.max(0,Number(x.mileage)||0));}
   function depreciationForMonth(v,month){return tripMileageForMonth(v,month)*depreciationRate(v);}
-  function depreciationForAll(v){return total(db.trips.filter(x=>x.vehicle===v),x=>Math.max(0,Number(x.mileage)||0))*depreciationRate(v);}
+  function depreciationForAll(v){return total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===v),x=>Math.max(0,Number(x.mileage)||0))*depreciationRate(v);}
   function totalDepreciationForMonth(month){return total(VEHICLES,v=>depreciationForMonth(v,month));}
   function totalDepreciationAll(){return total(VEHICLES,v=>depreciationForAll(v));}
   function vehicleCostsForMonth(month){return db.vehicleCosts.filter(x=>String(x.date||"").slice(0,7)===month);}
@@ -461,16 +461,16 @@ function dedupeVehicleSnapshots(records){
     for(const [key,amount] of locked){
       const [,cityKey]=key.split("|"),city=Object.keys({"Заинск":"zainsk","Альметьевск":"almetyevsk","Бугульма":"bugulma","Азнакаево":"aznakaevo"}).find(name=>tripCityKey(name)===cityKey);
       if(!city)continue;
-      const group=db.trips.filter(x=>x.city===city&&String(x.date||"").slice(0,7)===month),base=total(group,x=>x.amount),mine=total(group.filter(x=>x.vehicle===vehicle),x=>x.amount);
+      const group=db.trips.filter(x=>!isTripSummaryRow(x)&&x.city===city&&String(x.date||"").slice(0,7)===month),base=total(group,x=>x.amount),mine=total(group.filter(x=>x.vehicle===vehicle),x=>x.amount);
       if(base>0)sum+=amount*mine/base;
       covered.add(month+"|"+city);
     }
-    sum+=total(db.trips.filter(x=>x.vehicle===vehicle&&String(x.date||"").slice(0,7)===month&&!covered.has(month+"|"+String(x.city||""))),x=>x.amount);
+    sum+=total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&String(x.date||"").slice(0,7)===month&&!covered.has(month+"|"+String(x.city||""))),x=>x.amount);
     return sum;
   }
   function renderVehicleMonthlyEarnings(){
     const month=$("vehicleEarningsMonth")?.value||currentMonth(),vehicle=$("vehicleEarningsSelect")?.value||WHEEL_VEHICLES[0];
-    const trips=db.trips.filter(x=>x.vehicle===vehicle&&String(x.date||"").slice(0,7)===month);
+    const trips=db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&String(x.date||"").slice(0,7)===month);
     const tripIncome=tripRevenueForVehicleMonth(vehicle,month);
     const otherIncome=total(db.finance.filter(x=>x.vehicle===vehicle&&x.type==="income"&&String(x.date||"").slice(0,7)===month),x=>x.amount);
     const income=tripIncome+otherIncome,target=$("vehicleEarningsStats");if(!target)return;
