@@ -1172,7 +1172,7 @@ function dedupeVehicleSnapshots(records){
       const record={...parsed.record,id:"fuel-card-"+(hash>>>0).toString(36),sourceKey,source:"ppr-card-transactions",vehicle,description:"Топливная карта ППР №"+activeCard};
       records.push({rowNumber:i+1,record});
     }
-    if(!headerFound&&schema.headerIndex<0)throw new Error("Не найдена таблица транзакций ППР. Проверьте лист с данными.");
+    // Схема уже подтверждена findFuelSchema; у стандартного формата ППР отдельная строка заголовков может отсутствовать.
     if(!records.length){
       const cardList=Object.keys(cardVehicles).join(", ")||"нет сохранённых привязок";
       const issueText=issues.slice(0,8).map(x=>"строка "+x.rowNumber+": "+x.reason).join("; ");
