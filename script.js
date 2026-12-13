@@ -1102,15 +1102,13 @@ function dedupeVehicleSnapshots(records){
     const sheet=wb.Sheets[wb.SheetNames[0]];
     if(!sheet)throw new Error("В файле не найден лист с транзакциями.");
     const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:true});
-    const cardVehicles={
-      "3001416415":"Х033ТЕ716",
-      "3001729294":"М852ОХ716",
-      "3001729295":"М243ОТ716",
-      "3001729296":"М874ОХ716",
-      "3001729297":"М232ОТ716",
-      "3001729301":"М903ОХ716",
-      "3001729320":"Х561ТВ716"
-    };
+    // Используем актуальные привязки карт из данных автопарка, а не
+    // зашитый в код список из семи номеров. М852ОХ716 исключён:
+    // пользователь сообщил, что у машины две проблемные карты.
+    const savedCardMap=db.transitcard?.cardVehicleMap&&typeof db.transitcard.cardVehicleMap==="object"?db.transitcard.cardVehicleMap:{};
+    const cardVehicles=Object.fromEntries(Object.entries(savedCardMap)
+      .map(([card,vehicle])=>[String(card).replace(/\D/g,""),String(vehicle||"").trim()])
+      .filter(([card,vehicle])=>card&&vehicle&&vehicle!=="М852ОХ716"));
     const records=[],issues=[];
     let activeCard="",headerFound=false;const seenCards=new Set();
     const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\D/g,"")];
@@ -1148,7 +1146,7 @@ function dedupeVehicleSnapshots(records){
       records.push({rowNumber:i+1,record:{id,sourceKey,source:"ppr-card-transactions",vehicle,type:"fuel",date,product,quantity,unitPrice,amount:Math.round(amount*100)/100,station:"",description}});
     }
     if(!headerFound)throw new Error("Не найдена таблица транзакций ППР с колонками «Дата» и «Наименование». Проверьте исходный файл.");
-    if(!records.length)throw new Error("Не найдено ни одной подходящей заправки по семи картам. База не изменена.");
+    if(!records.length)throw new Error("Не найдено подходящих заправок по картам, привязанным к машинам. Проверьте привязки неизвестных карт. База не изменена.");
     const totals={};for(const x of records){const v=x.record.vehicle;totals[v]??={count:0,litres:0,amount:0};totals[v].count++;totals[v].litres+=x.record.quantity;totals[v].amount+=x.record.amount;}
     return {schema:{mode:"Транзакции ППР: привязка по номеру топливной карты"},records,issues,vehicleTotals:totals};
   }
