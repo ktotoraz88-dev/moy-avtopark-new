@@ -1083,6 +1083,9 @@ function dedupeVehicleSnapshots(records){
     const keyOf=v=>normalizeFuelVehicleKey(v.number), uniqueNumbers=items=>[...new Set(items.map(v=>String(v.number||"").trim()).filter(Boolean))];
     let matches=fleet.filter(v=>{const k=keyOf(v);return k.length>=5&&(whole.includes(k)||cells.some(c=>normalizeFuelVehicleKey(c)===k));});
     let unique=uniqueNumbers(matches);if(unique.length===1)return unique[0];if(unique.length>1)return "";
+    // If the report contains an unambiguous standard registration, retain it even when this vehicle is not currently in the fleet list.
+    const explicit=[...new Set((whole.match(/[А-Я][0-9]{3}[А-Я]{2}[0-9]{2,3}/g)||[]))];
+    if(explicit.length===1)return explicit[0];if(explicit.length>1)return "";
     // PPR may reverse the registration's four digits and two-letter series.
     const cardFree=normalizeFuelVehicleKey(joined.replace(/\d{10,}/g," "));
     matches=fleet.filter(v=>{const k=keyOf(v),m=k.match(/^([А-Я]{2})(\d{4})(\d{2,3})?$/);if(!m)return false;return [m[2]+m[1]+(m[3]||""),m[2]+m[1]].some(alias=>alias.length>=6&&cardFree.includes(alias));});
