@@ -1072,7 +1072,7 @@ function dedupeVehicleSnapshots(records){
   };
   $("tripExcelFile").addEventListener("change",()=>{pendingTripExcel=null;$("tripExcelPreview").innerHTML="";$("commitTripExcel").disabled=true;$("tripExcelMessage").textContent="Файл выбран. Нажмите «Проверить Excel»."});
   function headerIndex(h,patterns){for(let i=0;i<h.length;i++)if(patterns.some(p=>p.test(h[i])))return i;return -1;}
-  function isFuelProduct(v){const s=normalizeCell(v);return s.startsWith("дт")||/дизел|diesel|gasoil|газойл/.test(s);}
+  function isFuelProduct(v){const s=normalizeCell(v);return /дизел|\bдт\b|diesel|gasoil|газойл|бензин|аи[- ]?\d{2}|сжиженн|сжат(ый|ого) газ|пропан|метан|lpg|cng|топлив/.test(s);}
   function findFuelSchema(rows){
     for(let r=0;r<Math.min(rows.length,120);r++){
       const h=rows[r].map(normalizeHeader);
@@ -1098,12 +1098,12 @@ function dedupeVehicleSnapshots(records){
         return {mode:"По заголовкам Excel",headerIndex:r,dateIndex:date,productIndex:product,quantityIndex:qty,amountIndex:amount,grossIndex:gross,discountIndex:discount,priceIndex:price,stationIndex:station};
       }
     }
-    const ppr=rows.slice(0,160).some(row=>isFuelProduct(row[2])&&parseDateCell(row[0])&&parseNum(row[4])>0);
+    const ppr=rows.slice(0,500).some(row=>String(row[2]??"").trim()&&parseDateCell(row[0])&&parseNum(row[4])>0);
     return ppr?{mode:"Стандартный ППР (A/C/E/G/O; резерв I+M)",headerIndex:-1,dateIndex:0,productIndex:2,quantityIndex:4,priceIndex:6,grossIndex:8,discountIndex:12,amountIndex:14,stationIndex:18}:null;
   }
   function fuelRecord(row,s){
     if(!row||!row.some(x=>String(x??"").trim()))return {reason:"Пустая строка"};
-    if(!isFuelProduct(row[s.productIndex]))return {reason:"Не строка дизельного топлива"};
+    const product=String(row[s.productIndex]??"").trim();if(!product)return {reason:"Не указано наименование топлива"};
     const date=parseDateCell(row[s.dateIndex]);if(!date)return {reason:"Не распознана дата"};
     const quantity=parseNum(row[s.quantityIndex]);if(!(quantity>0))return {reason:"Не распознано количество литров"};
     let amount=s.amountIndex>=0?parseNum(row[s.amountIndex]):0;
@@ -1114,7 +1114,7 @@ function dedupeVehicleSnapshots(records){
     if(!(amount>0))return {reason:"Не распознана сумма заправки"};
     const unitPrice=s.priceIndex>=0?parseNum(row[s.priceIndex]):amount/quantity;
     const station=s.stationIndex>=0?String(row[s.stationIndex]??"").trim():"";
-    return {record:{id:crypto.randomUUID(),type:"fuel",date,product:String(row[s.productIndex]).trim(),quantity,unitPrice,amount:Math.round(amount*100)/100,station,description:station}};
+    return {record:{id:crypto.randomUUID(),type:"fuel",date,product,quantity,unitPrice,amount:Math.round(amount*100)/100,station,description:station}};
   }
   async function analyseFuelRows(file){
     if(!file)throw new Error("Сначала выберите Excel-файл транзакций по топливным картам.");
@@ -1135,7 +1135,7 @@ function dedupeVehicleSnapshots(records){
     const cardVehicles=Object.fromEntries(Object.entries(savedCardMap)
       .map(([card,vehicle])=>[String(card).replace(/\D/g,""),String(vehicle||"").trim()])
       .filter(([card,vehicle])=>card&&vehicle));
-    const records=[],issues=[],seenCards=new Set();
+    const records=[],issues=[],seenCards=new Set(),unmappedCards=new Set();
     const hasExplicitCards=rows.some(row=>{const t=(row||[]).map(v=>String(v??"")).join(" ");return /(?:карта|ппр)/i.test(t)&&/\d{6,}/.test(t);});
     let activeCard="",headerFound=false;
     const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\D/g,"")];
@@ -1157,15 +1157,14 @@ function dedupeVehicleSnapshots(records){
       if(/итого|всего|общее количество/i.test(rowText))continue;
       const parsed=fuelRecord(row,schema);
       if(!parsed.record){
-        // Skip unrelated text and empty spacer rows, but report rows that look like dated fuel transactions.
+        // Служебные строки и пустые разделители пропускаем; замечания оставляем только для строк с датой и количеством.
         const date=parseDateCell(row[schema.dateIndex]);
         const qty=parseNum(row[schema.quantityIndex]);
-        const product=String(row[schema.productIndex]??"").trim();
-        if(date||qty>0||isFuelProduct(product))issues.push({rowNumber:i+1,reason:parsed.reason});
+        if(date&&qty>0)issues.push({rowNumber:i+1,reason:parsed.reason});
         continue;
       }
       const vehicle=cardVehicleFor(activeCard)||(activeCard==="__single__"&&!hasExplicitCards?$("fuelVehicle").value:"");
-      if(!vehicle){issues.push({rowNumber:i+1,reason:"Не найдена привязка карты №"+(activeCard||"не определена")+" к машине."});continue;}
+      if(!vehicle){unmappedCards.add(activeCard||"не определена");issues.push({rowNumber:i+1,reason:"Не найдена привязка карты №"+(activeCard||"не определена")+" к машине."});continue;}
       const rawDate=String(row[schema.dateIndex]??"").trim();
       const sourceKey="ppr-card:"+activeCard+":"+i+":"+rawDate;
       let hash=2166136261;for(let j=0;j<sourceKey.length;j++){hash^=sourceKey.charCodeAt(j);hash=Math.imul(hash,16777619);}
@@ -1173,6 +1172,9 @@ function dedupeVehicleSnapshots(records){
       records.push({rowNumber:i+1,record});
     }
     // Схема уже подтверждена findFuelSchema; у стандартного формата ППР отдельная строка заголовков может отсутствовать.
+    if(unmappedCards.size){
+      throw new Error("В файле найдены карты без привязки к машине: "+Array.from(unmappedCards).join(", ")+". Всего сохранено привязок: "+Object.keys(cardVehicles).length+". Добавьте привязки для всех карт, затем повторите проверку. Неполный импорт отменён, база не изменена.");
+    }
     if(!records.length){
       const cardList=Object.keys(cardVehicles).join(", ")||"нет сохранённых привязок";
       const issueText=issues.slice(0,8).map(x=>"строка "+x.rowNumber+": "+x.reason).join("; ");
