@@ -1076,10 +1076,10 @@ function dedupeVehicleSnapshots(records){
   function findFuelSchema(rows){
     for(let r=0;r<Math.min(rows.length,120);r++){
       const h=rows[r].map(normalizeHeader);
-      const date=headerIndex(h,[/^дата(?:\\s|$)/,/date/]);
+      const date=headerIndex(h,[/^дата(?:\s|$)/,/date/]);
       const product=headerIndex(h,[/наименован/,/топлив/,/номенклатур/,/продукт/,/товар/]);
       const qty=headerIndex(h,[/колич/,/литр/,/объем/,/обьем/,/quantity/,/volume/]);
-      const price=headerIndex(h,[/цена.*литр/,/цена за/,/^цена(?:\\s|$)/,/price/]);
+      const price=headerIndex(h,[/цена.*литр/,/цена за/,/^цена(?:\s|$)/,/price/]);
       const station=headerIndex(h,[/азс/,/станци/,/заправ/,/station/]);
       const candidates=[];
       for(let i=0;i<h.length;i++){
@@ -1133,23 +1133,23 @@ function dedupeVehicleSnapshots(records){
     if(!schema)throw new Error("Не удалось определить в Excel столбцы даты, наименования топлива, количества и суммы. Проверьте заголовки таблицы.");
     const savedCardMap=db.transitcard?.cardVehicleMap&&typeof db.transitcard.cardVehicleMap==="object"?db.transitcard.cardVehicleMap:{};
     const cardVehicles=Object.fromEntries(Object.entries(savedCardMap)
-      .map(([card,vehicle])=>[String(card).replace(/\\D/g,""),String(vehicle||"").trim()])
+      .map(([card,vehicle])=>[String(card).replace(/\D/g,""),String(vehicle||"").trim()])
       .filter(([card,vehicle])=>card&&vehicle));
     const records=[],issues=[],seenCards=new Set();
-    const hasExplicitCards=rows.some(row=>{const t=(row||[]).map(v=>String(v??"")).join(" ");return /(?:карта|ппр)/i.test(t)&&/\\d{6,}/.test(t);});
+    const hasExplicitCards=rows.some(row=>{const t=(row||[]).map(v=>String(v??"")).join(" ");return /(?:карта|ппр)/i.test(t)&&/\d{6,}/.test(t);});
     let activeCard="",headerFound=false;
-    const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\\D/g,"")];
+    const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\D/g,"")];
     for(let i=0;i<rows.length;i++){
       const row=rows[i]||[];
       if(!row.some(v=>String(v??"").trim()))continue;
       const rowText=row.map(v=>String(v??"")).join(" ");
-      const cardLabel=rowText.match(/номер\\s*карты\\s*[:№]?\\s*(\\d{6,})/i)
-        ||rowText.match(/топливн(?:ая|ой)\\s+карт(?:а|ы)?\\s*(?:ппр\\s*)?(?:№\\s*)?(\\d{6,})/i)
-        ||rowText.match(/карт[аы]?\\s*(?:ппр\\s*)?(?:№\\s*)?(\\d{6,})/i)
-        ||rowText.match(/ппр\\s*№?\\s*(\\d{6,})/i);
-      if(cardLabel){activeCard=cardLabel[1].replace(/\\D/g,"");seenCards.add(activeCard);continue;}
+      const cardLabel=rowText.match(/номер\s*карты\s*[:№]?\s*(\d{6,})/i)
+        ||rowText.match(/топливн(?:ая|ой)\s+карт(?:а|ы)?\s*(?:ппр\s*)?(?:№\s*)?(\d{6,})/i)
+        ||rowText.match(/карт[аы]?\s*(?:ппр\s*)?(?:№\s*)?(\d{6,})/i)
+        ||rowText.match(/ппр\s*№?\s*(\d{6,})/i);
+      if(cardLabel){activeCard=cardLabel[1].replace(/\D/g,"");seenCards.add(activeCard);continue;}
       const normalized=row.map(normalizeHeader);
-      const looksLikeHeader=normalized.some(x=>/^дата(?:\\s|$)/.test(x)||x==="date")
+      const looksLikeHeader=normalized.some(x=>/^дата(?:\s|$)/.test(x)||x==="date")
         &&normalized.some(x=>/наименован|номенклатур|топлив|продукт|товар/.test(x))
         &&normalized.some(x=>/колич|литр|объем|обьем|quantity|volume/.test(x));
       if(looksLikeHeader){headerFound=true;if(!activeCard)activeCard="__single__";continue;}
