@@ -512,7 +512,7 @@ function dedupeVehicleSnapshots(records){
     const repair=total(repairs,x=>x.amount),lease=total(leasing,x=>x.amount),other=total(costs,x=>x.amount);
     const depreciation=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(x.vehicle));
     const overhead=income*OVERHEAD_RATE,salary=total(VEHICLES,v=>driverSalaryForRange(v,r));
-    const expenses=total(financeExpenseRows(fin),x=>x.amount)+salary+fuelCost+fine+commission+repair+lease+other+depreciation+overhead;
+    const expenses=total(financeExpenseRows(fin),x=>x.amount)+salary+repair+lease+other+depreciation+overhead;
     const stats=$("reportStats");
     if(stats)stats.innerHTML=[
       cardStat("Доходы",money(income),"За выбранный период","↗"),
@@ -527,7 +527,7 @@ function dedupeVehicleSnapshots(records){
       const inc=total(vfin.filter(x=>x.type==="income"),x=>x.amount)+tripRevenueForVehicleRange(v,r);
       const fc=total(vf,x=>x.amount),ff=total(vfi.filter(x=>x.type==="fine"),x=>x.amount),cm=total(vfi.filter(x=>x.type==="commission"),x=>x.amount);
       const rc=total(vr,x=>x.amount),lc=total(vl,x=>x.amount),oc=total(vc,x=>x.amount),dep=total(vt,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(v));
-      const oh=inc*OVERHEAD_RATE,salary=driverSalaryForRange(v,r),ex=total(financeExpenseRows(vfin),x=>x.amount)+salary+fc+ff+cm+rc+lc+oc+dep+oh;
+      const oh=inc*OVERHEAD_RATE,salary=driverSalaryForRange(v,r),ex=total(financeExpenseRows(vfin),x=>x.amount)+salary+rc+lc+oc+dep+oh;
       return '<tr><td><b>'+esc(v)+'</b></td><td>'+qty(total(vf,x=>x.quantity))+'</td><td>'+money(fc)+'</td><td>'+money(ff)+'</td><td>'+money(cm)+'</td><td>'+money(rc)+'</td><td>'+money(oc)+'</td><td>'+money(lc)+'</td><td>'+money(dep)+'</td><td>'+money(oh)+'</td><td>'+money(inc)+'</td><td>'+money(ex)+'</td><td class="'+(inc-ex>=0?"positive":"negative")+'">'+money(inc-ex)+'</td></tr>';
     }).join("");
   }
@@ -538,7 +538,7 @@ function dedupeVehicleSnapshots(records){
     const vehicleCosts=db.vehicleCosts.filter(x=>x.date===date);
     const income=total(finance.filter(x=>x.type==="income"),x=>x.amount)+total(trips,x=>x.amount);
     const dailyDepreciation=total(trips,x=>Math.max(0,Number(x.mileage)||0)*depreciationRate(x.vehicle));
-    const expense=total(financeExpenseRows(finance),x=>x.amount)+total(fuel,x=>x.amount)+total(fines,x=>x.amount)+total(repairs,x=>x.amount)+total(leasing,x=>x.amount)+total(vehicleCosts,x=>x.amount)+dailyDepreciation+income*OVERHEAD_RATE;
+    const expense=total(financeExpenseRows(finance),x=>x.amount)+total(repairs,x=>x.amount)+total(leasing,x=>x.amount)+total(vehicleCosts,x=>x.amount)+dailyDepreciation+income*OVERHEAD_RATE;
     const stats=$("dailyReportStats");
     if(stats)stats.innerHTML=bigFinanceCards(income,expense,"За "+dateRu(date))+[cardStat("Рейсы",trips.length,"За выбранный день","⇄"),cardStat("Пробег по рейсам",qty(total(trips,x=>x.mileage))+" км","Внесённый пробег","↗"),cardStat("Топливо",money(total(fuel,x=>x.amount)),qty(total(fuel,x=>x.quantity))+" л","⛽")].join("");
     const details=$("dailyReportDetails");
@@ -551,7 +551,7 @@ function dedupeVehicleSnapshots(records){
     const finance=db.finance.filter(x=>String(x.date||"").slice(0,7)===month&&!isDriverSalary(x)),repairs=db.repairs.filter(x=>String(x.date||"").slice(0,7)===month),vehicleCosts=vehicleCostsForMonth(month);
     const salary=VEHICLES.reduce((sum,v)=>sum+driverSalaryForVehicleMonth(v,month),0);
     const income=total(finance.filter(x=>x.type==="income"),x=>x.amount)+tripRevenueForMonth(month),overhead=income*OVERHEAD_RATE,depreciation=totalDepreciationForMonth(month);
-    const expense=total(financeExpenseRows(finance),x=>x.amount)+salary+total(fuel,x=>x.amount)+total(fines,x=>x.amount)+total(repairs,x=>x.amount)+total(leasing,x=>x.amount)+total(vehicleCosts,x=>x.amount)+depreciation+overhead;
+    const expense=total(financeExpenseRows(finance),x=>x.amount)+salary+total(repairs,x=>x.amount)+total(leasing,x=>x.amount)+total(vehicleCosts,x=>x.amount)+depreciation+overhead;
     return {income,expense,salary,overhead,depreciation,leasing,trips,fuel,fines,finance,repairs,vehicleCosts};
   }
   function renderMonthlyReport(){
