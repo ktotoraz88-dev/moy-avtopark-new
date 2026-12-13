@@ -1090,6 +1090,10 @@ function dedupeVehicleSnapshots(records){
     const cardFree=normalizeFuelVehicleKey(joined.replace(/\d{10,}/g," "));
     matches=fleet.filter(v=>{const k=keyOf(v),m=k.match(/^([А-Я]{2})(\d{4})(\d{2,3})?$/);if(!m)return false;return [m[2]+m[1]+(m[3]||""),m[2]+m[1]].some(alias=>alias.length>=6&&cardFree.includes(alias));});
     unique=uniqueNumbers(matches);if(unique.length===1)return unique[0];if(unique.length>1)return "";
+    // Explicit vehicle notation such as «а/к313» is stronger than nearby card/index digits (e.g. «824 карта №2»).
+    const vehicleTagMatches=[...joined.matchAll(/(?:а\s*\/\s*к|автокран)\s*№?\s*(\d{3,})/ig)].map(m=>m[1]);
+    const taggedIds=new Set();for(const n of vehicleTagMatches){for(const v of fleet.filter(v=>keyOf(v).includes(n)))taggedIds.add(String(v.number).trim());}
+    if(taggedIds.size===1)return [...taggedIds][0];if(taggedIds.size>1)return "";
     // Short numeric equipment labels are accepted only if they uniquely identify one registered vehicle.
     const residual=joined.replace(/\d{10,}/g," "),nums=[...new Set([...residual.matchAll(/\d{3,}/g)].map(m=>m[0]))];
     const shortIds=new Set();for(const n of nums){for(const v of fleet.filter(v=>keyOf(v).includes(n)))shortIds.add(String(v.number).trim());}
