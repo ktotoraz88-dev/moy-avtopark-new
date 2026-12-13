@@ -1113,7 +1113,7 @@ function dedupeVehicleSnapshots(records){
     for(let i=0;i<rows.length;i++){
       const row=rows[i]||[],first=String(row[0]??"").trim();
       // Card labels can be placed in merged cells or columns other than A.
-      const cardLabel=row.map(v=>String(v??"")).join(" ").match(/карта\s*№?\s*(\d{6,})/i);
+      const rowText=row.map(v=>String(v??"")).join(" ");\n      const cardLabel=rowText.match(/номер\s*карты\s*[:№]?\s*(\d{6,})/i)||rowText.match(/карт[аы]?\s*(?:ппр\s*)?(?:№\s*)?(\d{6,})/i)||rowText.match(/ппр\s*№?\s*(\d{6,})/i);
       if(cardLabel){activeCard=cardLabel[1].replace(/\D/g,"");seenCards.add(activeCard);continue;}
       if(/^(?:дата)$/i.test(String(row[0]??"").trim())&&/наименован/i.test(String(row[2]??""))){headerFound=true;if(!activeCard)activeCard="__single__";continue;}
       if(!activeCard||!row.some(v=>String(v??"").trim()))continue;
