@@ -96,7 +96,10 @@ function dedupeVehicleSnapshots(records){
     for(const key of DATA_ARRAYS)out[key]=mergeRecords(a[key],b[key],key==="fines",key==="trips",key==="fuel");
     for(const key of ["fuelNorms","monthlyMileage","depreciationRates"])out[key]={...(b[key]&&typeof b[key]==="object"?b[key]:{}),...(a[key]&&typeof a[key]==="object"?a[key]:{})};
     out.transitcard={...(b.transitcard&&typeof b.transitcard==="object"?b.transitcard:{}),...(a.transitcard&&typeof a.transitcard==="object"?a.transitcard:{})};
-    out.transitcard.cardVehicleMap={...(b.transitcard?.cardVehicleMap&&typeof b.transitcard.cardVehicleMap==="object"?b.transitcard.cardVehicleMap:{}),...(a.transitcard?.cardVehicleMap&&typeof a.transitcard.cardVehicleMap==="object"?a.transitcard.cardVehicleMap:{})};
+    delete out.transitcard.cardVehicleMap;
+    delete out.transitcard.cardMappingSource;
+    delete out.transitcard.cardBindingsChecked;
+    delete out.transitcard.cardListDiagnostics;
     return out;
   }
   function save(){
@@ -1073,6 +1076,15 @@ function dedupeVehicleSnapshots(records){
   $("tripExcelFile").addEventListener("change",()=>{pendingTripExcel=null;$("tripExcelPreview").innerHTML="";$("commitTripExcel").disabled=true;$("tripExcelMessage").textContent="Файл выбран. Нажмите «Проверить Excel»."});
   function headerIndex(h,patterns){for(let i=0;i<h.length;i++)if(patterns.some(p=>p.test(h[i])))return i;return -1;}
   function isFuelProduct(v){const s=normalizeCell(v);return /дизел|\bдт\b|diesel|gasoil|газойл|бензин|аи[- ]?\d{2}|сжиженн|сжат(ый|ого) газ|пропан|метан|lpg|cng|топлив/.test(s);}
+  function normalizeFuelVehicleKey(v){return String(v??"").toUpperCase().replace(/Ё/g,"Е").replace(/[^А-ЯA-Z0-9]/g,"");}
+  function extractFuelVehicle(row){
+    const cells=(row||[]).map(v=>String(v??"").trim()).filter(Boolean),keys=cells.map(normalizeFuelVehicleKey);
+    const fleet=Array.isArray(db.vehicles)?db.vehicles.filter(v=>v&&String(v.number||"").trim()):[];
+    const byNumber=fleet.filter(v=>{const key=normalizeFuelVehicleKey(v.number);return key.length>=5&&keys.some(cell=>cell===key||cell.includes(key));});
+    const numbers=[...new Set(byNumber.map(v=>String(v.number).trim()))];if(numbers.length===1)return numbers[0];if(numbers.length>1)return "";
+    const byName=fleet.filter(v=>{const key=normalizeFuelVehicleKey(v.name);return key.length>=9&&keys.some(cell=>cell===key||cell.includes(key));});
+    const names=[...new Set(byName.map(v=>String(v.number).trim()))];return names.length===1?names[0]:"";
+  }
   function findFuelSchema(rows){
     for(let r=0;r<Math.min(rows.length,120);r++){
       const h=rows[r].map(normalizeHeader);
@@ -1131,23 +1143,20 @@ function dedupeVehicleSnapshots(records){
     if(!rows.length)throw new Error("На листах Excel нет строк с данными.");
     const schema=findFuelSchema(rows);
     if(!schema)throw new Error("Не удалось определить в Excel столбцы даты, наименования топлива, количества и суммы. Проверьте заголовки таблицы.");
-    const savedCardMap=db.transitcard?.cardVehicleMap&&typeof db.transitcard.cardVehicleMap==="object"?db.transitcard.cardVehicleMap:{};
-    const cardVehicles=Object.fromEntries(Object.entries(savedCardMap)
-      .map(([card,vehicle])=>[String(card).replace(/\D/g,""),String(vehicle||"").trim()])
-      .filter(([card,vehicle])=>card&&vehicle));
     const records=[],issues=[],seenCards=new Set(),unmappedCards=new Set();
     const hasExplicitCards=rows.some(row=>{const t=(row||[]).map(v=>String(v??"")).join(" ");return /(?:карта|ппр)/i.test(t)&&/\d{6,}/.test(t);});
-    let activeCard="",headerFound=false;
-    const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\D/g,"")];
+    let activeCard="",activeVehicle="",pendingVehicle="",headerFound=false;
     for(let i=0;i<rows.length;i++){
       const row=rows[i]||[];
       if(!row.some(v=>String(v??"").trim()))continue;
       const rowText=row.map(v=>String(v??"")).join(" ");
+      const rowVehicle=extractFuelVehicle(row);
+      if(rowVehicle){activeVehicle=rowVehicle;pendingVehicle=rowVehicle;}
       const cardLabel=rowText.match(/номер\s*карты\s*[:№]?\s*(\d{6,})/i)
         ||rowText.match(/топливн(?:ая|ой)\s+карт(?:а|ы)?\s*(?:ппр\s*)?(?:№\s*)?(\d{6,})/i)
         ||rowText.match(/карт[аы]?\s*(?:ппр\s*)?(?:№\s*)?(\d{6,})/i)
         ||rowText.match(/ппр\s*№?\s*(\d{6,})/i);
-      if(cardLabel){activeCard=cardLabel[1].replace(/\D/g,"");seenCards.add(activeCard);continue;}
+      if(cardLabel){const nextCard=cardLabel[1].replace(/\D/g,"");if(activeCard&&nextCard!==activeCard)activeVehicle=rowVehicle||pendingVehicle||"";else if(!activeVehicle&&pendingVehicle)activeVehicle=pendingVehicle;activeCard=nextCard;seenCards.add(activeCard);pendingVehicle="";continue;}
       const normalized=row.map(normalizeHeader);
       const looksLikeHeader=normalized.some(x=>/^дата(?:\s|$)/.test(x)||x==="date")
         &&normalized.some(x=>/наименован|номенклатур|топлив|продукт|товар/.test(x))
@@ -1163,22 +1172,21 @@ function dedupeVehicleSnapshots(records){
         if(date&&qty>0)issues.push({rowNumber:i+1,reason:parsed.reason});
         continue;
       }
-      const vehicle=cardVehicleFor(activeCard)||(activeCard==="__single__"&&!hasExplicitCards?$("fuelVehicle").value:"");
-      if(!vehicle){unmappedCards.add(activeCard||"не определена");issues.push({rowNumber:i+1,reason:"Не найдена привязка карты №"+(activeCard||"не определена")+" к машине."});continue;}
+      const vehicle=activeVehicle||(activeCard==="__single__"&&!hasExplicitCards?$("fuelVehicle").value:"");
+      if(!vehicle){unmappedCards.add(activeCard||"блок без номера карты");issues.push({rowNumber:i+1,reason:"В строках отчёта не найден номер или название машины."});continue;}
       const rawDate=String(row[schema.dateIndex]??"").trim();
-      const sourceKey="ppr-card:"+activeCard+":"+i+":"+rawDate;
+      const sourceKey="ppr-vehicle:"+normalizeFuelVehicleKey(vehicle)+":"+i+":"+rawDate+":"+normalizeCell(parsed.record.product)+":"+parsed.record.quantity+":"+parsed.record.amount;
       let hash=2166136261;for(let j=0;j<sourceKey.length;j++){hash^=sourceKey.charCodeAt(j);hash=Math.imul(hash,16777619);}
-      const record={...parsed.record,id:"fuel-card-"+(hash>>>0).toString(36),sourceKey,source:"ppr-card-transactions",vehicle,description:"Топливная карта ППР №"+activeCard};
+      const record={...parsed.record,id:"fuel-row-"+(hash>>>0).toString(36),sourceKey,source:"ppr-card-transactions",vehicle,description:parsed.record.station||"Заправка по ППР"};
       records.push({rowNumber:i+1,record});
     }
     // Схема уже подтверждена findFuelSchema; у стандартного формата ППР отдельная строка заголовков может отсутствовать.
     if(unmappedCards.size){
-      throw new Error("В файле найдены карты без привязки к машине: "+Array.from(unmappedCards).join(", ")+". Всего сохранено привязок: "+Object.keys(cardVehicles).length+". Добавьте привязки для всех карт, затем повторите проверку. Неполный импорт отменён, база не изменена.");
+      throw new Error("Не удалось автоматически определить машину для "+unmappedCards.size+" блоков в отчёте. Номер карты для этого не сохраняется: в файле рядом с блоком каждой машины должен присутствовать её госномер или название из автопарка. Неполный импорт отменён, база не изменена.");
     }
     if(!records.length){
-      const cardList=Object.keys(cardVehicles).join(", ")||"нет сохранённых привязок";
       const issueText=issues.slice(0,8).map(x=>"строка "+x.rowNumber+": "+x.reason).join("; ");
-      throw new Error("Не распознано ни одной заправки. Лист: "+selected.name+". Найденная схема: "+schema.mode+". Привязки карт: "+cardList+". Диагностика: "+(issueText||"строки не похожи на записи топлива")+". База не изменена.");
+      throw new Error("Не распознано ни одной заправки. Лист: "+selected.name+". Найденная схема: "+schema.mode+". Диагностика: "+(issueText||"строки не похожи на записи топлива")+". База не изменена.");
     }
     const totals={};for(const x of records){const v=x.record.vehicle;totals[v]??={count:0,litres:0,amount:0};totals[v].count++;totals[v].litres+=x.record.quantity;totals[v].amount+=x.record.amount;}
     return {schema:{mode:schema.mode+" · лист "+selected.name},records,issues,vehicleTotals:totals};
