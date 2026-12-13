@@ -1136,6 +1136,7 @@ function dedupeVehicleSnapshots(records){
       .map(([card,vehicle])=>[String(card).replace(/\\D/g,""),String(vehicle||"").trim()])
       .filter(([card,vehicle])=>card&&vehicle));
     const records=[],issues=[],seenCards=new Set();
+    const hasExplicitCards=rows.some(row=>{const t=(row||[]).map(v=>String(v??"")).join(" ");return /(?:карта|ппр)/i.test(t)&&/\\d{6,}/.test(t);});
     let activeCard="",headerFound=false;
     const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\\D/g,"")];
     for(let i=0;i<rows.length;i++){
@@ -1163,7 +1164,7 @@ function dedupeVehicleSnapshots(records){
         if(date||qty>0||isFuelProduct(product))issues.push({rowNumber:i+1,reason:parsed.reason});
         continue;
       }
-      const vehicle=cardVehicleFor(activeCard)||(activeCard==="__single__"&&seenCards.size<=1?$("fuelVehicle").value:"");
+      const vehicle=cardVehicleFor(activeCard)||(activeCard==="__single__"&&!hasExplicitCards?$("fuelVehicle").value:"");
       if(!vehicle){issues.push({rowNumber:i+1,reason:"Не найдена привязка карты №"+(activeCard||"не определена")+" к машине."});continue;}
       const rawDate=String(row[schema.dateIndex]??"").trim();
       const sourceKey="ppr-card:"+activeCard+":"+i+":"+rawDate;
