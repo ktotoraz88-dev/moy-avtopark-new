@@ -95,6 +95,8 @@ function dedupeVehicleSnapshots(records){
     const a=local&&typeof local==="object"?local:{},b=remote&&typeof remote==="object"?remote:{},out={...b,...a};
     for(const key of DATA_ARRAYS)out[key]=mergeRecords(a[key],b[key],key==="fines",key==="trips",key==="fuel");
     for(const key of ["fuelNorms","monthlyMileage","depreciationRates"])out[key]={...(b[key]&&typeof b[key]==="object"?b[key]:{}),...(a[key]&&typeof a[key]==="object"?a[key]:{})};
+    out.transitcard={...(b.transitcard&&typeof b.transitcard==="object"?b.transitcard:{}),...(a.transitcard&&typeof a.transitcard==="object"?a.transitcard:{})};
+    out.transitcard.cardVehicleMap={...(b.transitcard?.cardVehicleMap&&typeof b.transitcard.cardVehicleMap==="object"?b.transitcard.cardVehicleMap:{}),...(a.transitcard?.cardVehicleMap&&typeof a.transitcard.cardVehicleMap==="object"?a.transitcard.cardVehicleMap:{})};
     return out;
   }
   function save(){
