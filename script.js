@@ -1088,8 +1088,9 @@ function dedupeVehicleSnapshots(records){
     matches=fleet.filter(v=>{const k=keyOf(v),m=k.match(/^([А-Я]{2})(\\d{4})(\\d{2,3})?$/);if(!m)return false;return [m[2]+m[1]+(m[3]||""),m[2]+m[1]].some(a=>a.length>=6&&cardFree.includes(a));});
     unique=[...new Set(matches.map(v=>String(v.number).trim()))];if(unique.length===1)return unique[0];if(unique.length>1)return "";
     // Accept short numeric fragments only if they identify exactly one fleet record.
-    const residual=joined.replace(/\\d{10,}/g," ").toUpperCase(),nums=[...residual.matchAll(/\\d{3,}/g)].map(m=>m[0]);
-    for(const n of nums){const candidates=fleet.filter(v=>keyOf(v).includes(n));const ids=[...new Set(candidates.map(v=>String(v.number).trim()))];if(ids.length===1)return ids[0];}
+    const residual=joined.replace(/\\d{10,}/g," ").toUpperCase(),nums=[...new Set([...residual.matchAll(/\\d{3,}/g)].map(m=>m[0]))];
+    const shortIds=new Set();for(const n of nums){const candidates=fleet.filter(v=>keyOf(v).includes(n));for(const v of candidates)shortIds.add(String(v.number).trim());}
+    if(shortIds.size===1)return [...shortIds][0];
     const byName=fleet.filter(v=>{const k=normalizeFuelVehicleKey(v.name);return k.length>=9&&whole.includes(k);});
     const names=[...new Set(byName.map(v=>String(v.number).trim()))];return names.length===1?names[0]:"";
   }
