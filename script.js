@@ -1078,11 +1078,19 @@ function dedupeVehicleSnapshots(records){
   function isFuelProduct(v){const s=normalizeCell(v);return /дизел|\bдт\b|diesel|gasoil|газойл|бензин|аи[- ]?\d{2}|сжиженн|сжат(ый|ого) газ|пропан|метан|lpg|cng|топлив/.test(s);}
   function normalizeFuelVehicleKey(v){return String(v??"").toUpperCase().replace(/Ё/g,"Е").replace(/[ABEKMHOPCTYX]/g,ch=>({A:"А",B:"В",E:"Е",K:"К",M:"М",H:"Н",O:"О",P:"Р",C:"С",T:"Т",Y:"У",X:"Х"}[ch]||ch)).replace(/[^А-Я0-9]/g,"");}
   function extractFuelVehicle(row){
-    const cells=(row||[]).map(v=>String(v??"").trim()).filter(Boolean),joined=cells.join(" "),keys=[...cells.map(normalizeFuelVehicleKey),normalizeFuelVehicleKey(joined)];
+    const cells=(row||[]).map(v=>String(v??"").trim()).filter(Boolean),joined=cells.join(" "),whole=normalizeFuelVehicleKey(joined);
     const fleet=Array.isArray(db.vehicles)?db.vehicles.filter(v=>v&&String(v.number||"").trim()):[];
-    const byNumber=fleet.filter(v=>{const key=normalizeFuelVehicleKey(v.number);return key.length>=5&&keys.some(cell=>cell===key||cell.includes(key));});
-    const numbers=[...new Set(byNumber.map(v=>String(v.number).trim()))];if(numbers.length===1)return numbers[0];if(numbers.length>1)return "";
-    const byName=fleet.filter(v=>{const key=normalizeFuelVehicleKey(v.name);return key.length>=9&&keys.some(cell=>cell===key||cell.includes(key));});
+    const keyOf=v=>normalizeFuelVehicleKey(v.number);
+    let matches=fleet.filter(v=>{const k=keyOf(v);return k.length>=5&&(whole.includes(k)||cells.some(c=>normalizeFuelVehicleKey(c)===k));});
+    let unique=[...new Set(matches.map(v=>String(v.number).trim()))];if(unique.length===1)return unique[0];if(unique.length>1)return "";
+    // PPR can print registration as digits + series letters rather than the canonical fleet order.
+    const cardFree=normalizeFuelVehicleKey(joined.replace(/\\d{10,}/g," "));
+    matches=fleet.filter(v=>{const k=keyOf(v),m=k.match(/^([А-Я]{2})(\\d{4})(\\d{2,3})?$/);if(!m)return false;return [m[2]+m[1]+(m[3]||""),m[2]+m[1]].some(a=>a.length>=6&&cardFree.includes(a));});
+    unique=[...new Set(matches.map(v=>String(v.number).trim()))];if(unique.length===1)return unique[0];if(unique.length>1)return "";
+    // Accept short numeric fragments only if they identify exactly one fleet record.
+    const residual=joined.replace(/\\d{10,}/g," ").toUpperCase(),nums=[...residual.matchAll(/\\d{3,}/g)].map(m=>m[0]);
+    for(const n of nums){const candidates=fleet.filter(v=>keyOf(v).includes(n));const ids=[...new Set(candidates.map(v=>String(v.number).trim()))];if(ids.length===1)return ids[0];}
+    const byName=fleet.filter(v=>{const k=normalizeFuelVehicleKey(v.name);return k.length>=9&&whole.includes(k);});
     const names=[...new Set(byName.map(v=>String(v.number).trim()))];return names.length===1?names[0]:"";
   }
   function findFuelSchema(rows){
