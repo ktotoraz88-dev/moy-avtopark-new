@@ -1151,7 +1151,7 @@ function dedupeVehicleSnapshots(records){
       const looksLikeHeader=normalized.some(x=>/^дата(?:\\s|$)/.test(x)||x==="date")
         &&normalized.some(x=>/наименован|номенклатур|топлив|продукт|товар/.test(x))
         &&normalized.some(x=>/колич|литр|объем|обьем|quantity|volume/.test(x));
-      if(looksLikeHeader){headerFound=true;continue;}
+      if(looksLikeHeader){headerFound=true;if(!activeCard)activeCard="__single__";continue;}
       if(i<=schema.headerIndex)continue;
       if(/итого|всего|общее количество/i.test(rowText))continue;
       const parsed=fuelRecord(row,schema);
