@@ -1076,9 +1076,9 @@ function dedupeVehicleSnapshots(records){
   $("tripExcelFile").addEventListener("change",()=>{pendingTripExcel=null;$("tripExcelPreview").innerHTML="";$("commitTripExcel").disabled=true;$("tripExcelMessage").textContent="Файл выбран. Нажмите «Проверить Excel»."});
   function headerIndex(h,patterns){for(let i=0;i<h.length;i++)if(patterns.some(p=>p.test(h[i])))return i;return -1;}
   function isFuelProduct(v){const s=normalizeCell(v);return /дизел|\bдт\b|diesel|gasoil|газойл|бензин|аи[- ]?\d{2}|сжиженн|сжат(ый|ого) газ|пропан|метан|lpg|cng|топлив/.test(s);}
-  function normalizeFuelVehicleKey(v){return String(v??"").toUpperCase().replace(/Ё/g,"Е").replace(/[^А-ЯA-Z0-9]/g,"");}
+  function normalizeFuelVehicleKey(v){return String(v??"").toUpperCase().replace(/Ё/g,"Е").replace(/[ABEKMHOPCTYX]/g,ch=>({A:"А",B:"В",E:"Е",K:"К",M:"М",H:"Н",O:"О",P:"Р",C:"С",T:"Т",Y:"У",X:"Х"}[ch]||ch)).replace(/[^А-Я0-9]/g,"");}
   function extractFuelVehicle(row){
-    const cells=(row||[]).map(v=>String(v??"").trim()).filter(Boolean),keys=cells.map(normalizeFuelVehicleKey);
+    const cells=(row||[]).map(v=>String(v??"").trim()).filter(Boolean),joined=cells.join(" "),keys=[...cells.map(normalizeFuelVehicleKey),normalizeFuelVehicleKey(joined)];
     const fleet=Array.isArray(db.vehicles)?db.vehicles.filter(v=>v&&String(v.number||"").trim()):[];
     const byNumber=fleet.filter(v=>{const key=normalizeFuelVehicleKey(v.number);return key.length>=5&&keys.some(cell=>cell===key||cell.includes(key));});
     const numbers=[...new Set(byNumber.map(v=>String(v.number).trim()))];if(numbers.length===1)return numbers[0];if(numbers.length>1)return "";
