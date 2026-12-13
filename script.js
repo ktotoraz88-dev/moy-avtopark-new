@@ -1102,13 +1102,11 @@ function dedupeVehicleSnapshots(records){
     const sheet=wb.Sheets[wb.SheetNames[0]];
     if(!sheet)throw new Error("В файле не найден лист с транзакциями.");
     const rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:true});
-    // Используем актуальные привязки карт из данных автопарка, а не
-    // зашитый в код список из семи номеров. М852ОХ716 исключён:
-    // пользователь сообщил, что у машины две проблемные карты.
+    // Используем все актуальные привязки топливных карт из данных автопарка.
     const savedCardMap=db.transitcard?.cardVehicleMap&&typeof db.transitcard.cardVehicleMap==="object"?db.transitcard.cardVehicleMap:{};
     const cardVehicles=Object.fromEntries(Object.entries(savedCardMap)
       .map(([card,vehicle])=>[String(card).replace(/\D/g,""),String(vehicle||"").trim()])
-      .filter(([card,vehicle])=>card&&vehicle&&vehicle!=="М852ОХ716"));
+      .filter(([card,vehicle])=>card&&vehicle));
     const records=[],issues=[];
     let activeCard="",headerFound=false;const seenCards=new Set();
     const cardVehicleFor=id=>cardVehicles[String(id||"").replace(/\D/g,"")];
