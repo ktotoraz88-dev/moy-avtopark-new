@@ -281,7 +281,7 @@ function dedupeVehicleSnapshots(records){
     const income=fleetIncomeTotal(), overhead=income*OVERHEAD_RATE, fleetFuel=total(db.fuel.filter(x=>VEHICLES.includes(x.vehicle)),x=>x.amount),fleetFines=total(db.fines.filter(x=>VEHICLES.includes(x.vehicle)),x=>x.amount), expenses=total(financeExpenseRows(fleetFinanceRows()),x=>x.amount)+totalDriverSalary()+fleetFuel+fleetFines+total(fleetRepairRows(),x=>x.amount)+total(fleetLeasingRows(),x=>x.amount)+total(fleetVehicleCostRows(),x=>x.amount)+totalDepreciationAll()+overhead;
     $("dashboardStats").innerHTML=[
       cardStat("Машин в автопарке",new Set(db.vehicles.map(v=>String(v?.number||"").trim()).filter(Boolean)).size,"Вся техника","▤"),
-      cardStat("Топливо всего",money(fuel),qty(total(db.fuel,x=>x.quantity))+" л","⛽"),
+      cardStat("Топливо всей техники",money(fuel),"Самосвалы: "+money(total(db.fuel.filter(x=>VEHICLES.includes(x.vehicle)),x=>x.amount))+" · Другая техника: "+money(total(db.fuel.filter(x=>!VEHICLES.includes(x.vehicle)),x=>x.amount)),"⛽"),
       cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
       cardStat("Прибыль самосвалов",money(income-expenses),"Только 7 самосвалов · все учтённые расходы","↗")
     ].join("");
