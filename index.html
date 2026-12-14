@@ -64,9 +64,10 @@
       </section>
       <section class="page" id="page-fuel">
         <div class="section-toolbar"><div><h2>Учёт топлива</h2><p>Загрузите Excel-отчёт ППР для одной машины или сразу для всех семи.</p></div></div>
+        <div class="panel"><div class="form-grid"><label>Показывать топливо<select id="fuelGroupFilter"><option value="dump">Самосвалы</option><option value="other">Другая техника</option><option value="all">Вся техника</option></select></label></div></div>
         <div class="stats-grid compact" id="fuelStats"></div>
         <div class="panel">
-          <div class="panel-head"><div><h3>Расходы на топливо за сегодня</h3><p>По внесённым заправкам семи самосвалов</p></div><span class="gps-updated" id="fuelTodayDate"></span></div>
+          <div class="panel-head"><div><h3>Расходы на топливо за сегодня</h3><p>По выбранной группе техники</p></div><span class="gps-updated" id="fuelTodayDate"></span></div>
           <div class="stats-grid compact" id="fuelTodayStats"></div>
         </div>
         <div class="panel import-panel">
@@ -85,8 +86,8 @@
           <div id="fuelImportPreview" class="import-preview"></div>
           <button class="btn btn-primary" id="commitFuelImport" disabled>Подтвердить добавление топлива</button>
         </div>
-        <div class="panel" hidden>
-          <div class="panel-head"><div><h3>Операции по топливу — все машины</h3></div><button class="btn btn-ghost" data-export="fuel">Скачать CSV</button></div>
+        <div class="panel">
+          <div class="panel-head"><div><h3>Операции по топливу</h3></div><button class="btn btn-ghost" data-export="fuel">Скачать CSV</button></div>
           <div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Топливо</th><th>Литры</th><th>Сумма</th><th>АЗС</th><th>Действие</th></tr></thead><tbody id="fuelTable"></tbody></table></div>
         </div>
       </section>
@@ -193,5 +194,5 @@
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=130"></script><script src="gps.js?v=15"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=131"></script><script src="gps.js?v=15"></script>
 </body></html>
