@@ -590,7 +590,7 @@ function dedupeVehicleSnapshots(records){
     const trips=db.trips.filter(x=>x.date===date),dayIncome=total(db.finance.filter(x=>x.date===date&&x.type==="income"),x=>x.amount)+total(trips,x=>x.amount);
     for(const x of trips)rows.push(["Рейс",x.vehicle,(x.from||"")+" — "+(x.to||""),x.mileage,x.amount]);
     for(const x of db.fuel.filter(x=>x.date===date&&VEHICLES.includes(x.vehicle)))rows.push(["Топливо",x.vehicle,x.product,x.quantity,x.amount]);
-    for(const x of db.fines.filter(x=>x.date===date))rows.push([x.type==="fine"?"Штраф":"Комиссия",x.vehicle,x.description,"",x.amount]);
+    for(const x of db.fines.filter(x=>x.date===date&&VEHICLES.includes(x.vehicle)))rows.push([x.type==="fine"?"Штраф":"Комиссия",x.vehicle,x.description,"",x.amount]);
     for(const x of db.finance.filter(x=>x.date===date))rows.push([x.type==="income"?"Доход":"Расход",x.vehicle,x.category,"",x.amount]);
     for(const x of db.repairs.filter(x=>x.date===date))rows.push(["Ремонт",x.vehicle,x.title,"",x.amount]);
     for(const x of db.leasing.filter(x=>x.date===date))rows.push(["Лизинг",x.vehicle,x.description,"",x.amount]);
@@ -624,6 +624,7 @@ function dedupeVehicleSnapshots(records){
     $("financeLossVehicles").innerHTML=lossRows.map(summaryRow).join("")||'<tr><td colspan="4">Убыточных машин нет.</td></tr>';
     const rows=[];
     for(const x of db.fuel.filter(x=>VEHICLES.includes(x.vehicle)))rows.push([x.date,x.vehicle,"Топливо",(x.product||"ДТ")+" · "+(x.station||""),x.amount]);
+    for(const x of db.fines.filter(x=>VEHICLES.includes(x.vehicle)))rows.push([x.date,x.vehicle,x.type==="fine"?"Штраф":"Комиссия",x.description||"",x.amount]);
     for(const x of financeExpenseRows(db.finance))rows.push([x.date,x.vehicle,"Финансы",x.category+" · "+(x.description||""),x.amount]);
     for(const x of db.repairs)rows.push([x.date,x.vehicle,"Ремонт",(x.title||"")+" · "+(x.description||""),x.amount]);
     for(const x of db.leasing)rows.push([x.date,x.vehicle,"Лизинг",x.description||"Платёж",x.amount]);
