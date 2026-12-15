@@ -56,7 +56,7 @@
     return JSON.stringify(out);
   }
   function fuelFingerprint(x){
-    if(x&&x.sourceKey)return JSON.stringify(["fuel-source",String(x.sourceKey)]);
+    // sourceKey зависит от номера строки отчёта, поэтому одинаковая транзакция в другом отчёте могла пройти как новая.
     const norm=s=>String(s??"").toLowerCase().replace(/ё/g,"е").replace(/\s+/g," ").trim();
     const num=(v,digits)=>{const n=Number(v);return Number.isFinite(n)?Number(n.toFixed(digits)):0;};
     return JSON.stringify([
