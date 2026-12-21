@@ -224,6 +224,8 @@ function dedupeVehicleSnapshots(records){
     return total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&String(x.date||'').slice(0,7)===String(month)),x=>x.amount);
   }
   function tripRevenueForMonth(month){
+    const control=(db.tripTotals||[]).find(x=>x.city==='all'&&x.period===String(month));
+    if(control)return Number(control.amount)||0;
     return total(db.trips.filter(x=>!isTripSummaryRow(x)&&String(x.date||'').slice(0,7)===String(month)),x=>x.amount);
   }
   function tripRevenueForVehicleRange(vehicle,r){
