@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#101827">
   <title>Мой автопарк</title>
+  <script>
+  (()=>{
+    let key=new URLSearchParams(location.hash.slice(1)).get("device");
+    if(!key)return;
+    history.replaceState(null,"",location.pathname+location.search);
+    window.takeFleetInvite=()=>{const value=key;key="";delete window.takeFleetInvite;return value;};
+  })();
+  </script>
   <link rel="stylesheet" href="style.css?v=8">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -46,10 +54,9 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
 <button type="button" aria-label="Закрыть" id="closeOwner">×</button>
 <strong>МОЙ АВТОПАРК</strong><h2 id="loginTitle">Вход администратора</h2>
 <label>Логин<input id="ownerEmail" inputmode="numeric" pattern="[0-9]{6}" title="6 цифр без точек и пробелов" autofocus type="text" autocapitalize="none" autocomplete="username" required></label>
-<div id="confirmDevice" hidden><label>Пароль для подтверждения<input id="ownerPassword" disabled type="password" autocomplete="current-password" required></label><label><input id="rememberDevice" style="width:auto" type="checkbox"> Запомнить на личном устройстве и входить по логину</label></div>
 <button class="btn btn-primary" id="enterOwner">Войти</button><p role="status" id="loginStatus"></p>
 </form></dialog>
-<div class="owner-only" id="ownerBar"><b>Ввод данных</b><span role="status" id="saveState"></span><button id="lockOwner">Закрыть админку</button><button id="leaveOwner">Выйти из аккаунта</button></div>
+<div class="owner-only" id="ownerBar"><b>Ввод данных</b><span role="status" id="saveState"></span><button id="lockOwner">Закрыть админку</button><button id="leaveOwner">Забыть устройство</button></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand"><div class="brand-mark">А</div><div><b>МОЙ АВТОПАРК</b><small>Управление транспортом</small></div></div>
@@ -233,5 +240,5 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=141"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=142"></script>
 </body></html>
