@@ -169,7 +169,7 @@ function dedupeVehicleSnapshots(records){
   function fleetVehicleCostRows(){return db.vehicleCosts.filter(x=>VEHICLES.includes(x.vehicle));}
   function fleetTripRevenueForMonth(m){return VEHICLES.reduce((n,v)=>n+tripRevenueForVehicleMonth(v,m),0);}
   function fleetTripRevenueForRange(r){return VEHICLES.reduce((n,v)=>n+tripRevenueForVehicleRange(v,r),0);}
-  const fleetAdjustment=-2004237.66; // Сверка общего дохода на 21.12.2026, без распределения по машинам
+  const fleetAdjustment=-1921237.66; // Сверка общего дохода на 21.12.2026, без распределения по машинам
   function fleetIncomeTotal(){return fleetAdjustment+total(fleetFinanceRows().filter(x=>x.type==="income"),x=>x.amount)+VEHICLES.reduce((n,v)=>n+tripRevenueForVehicle(v),0);}
   function vFines(v,type){return db.fines.filter(x=>x.vehicle===v&&(!type||x.type===type));}
   function vRepairs(v){return db.repairs.filter(x=>x.vehicle===v);}
@@ -1482,9 +1482,9 @@ function dedupeVehicleSnapshots(records){
     message.textContent="Проверяем доступ…";
     try{
       const username=$("ownerEmail").value.trim(),password=$("ownerPassword").value;
-      const code=username.replaceAll(".","");
+      const code=username;
       const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code)));
-      if(Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")!=="877c6f102ed17d0b55a207028f9f2e804a2add59da35e78774883515c5cda7bd"){
+      if(Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")!=="0c9f0fd37063249e2eed7ce5d216a62c7e354934ffb95f2cbd0f804666bc6b9a"){
         message.textContent="Проверьте логин.";return;
       }
       trusted??=deviceClient();
@@ -1499,7 +1499,7 @@ function dedupeVehicleSnapshots(records){
           return;
         }
         cloud=$("rememberDevice").checked?trusted:viewer;
-        const tokens=await cloud.functions.invoke("fleet-owner-login",{body:{login:"160312",password}});
+        const tokens=await cloud.functions.invoke("fleet-owner-login",{body:{login:code,password}});
         if(tokens.error){message.textContent="Не удалось войти. Проверьте пароль и подключение.";return;}
         const response=await cloud.auth.setSession(tokens.data);
         session=response.data?.session;
