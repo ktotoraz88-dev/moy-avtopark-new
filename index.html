@@ -46,6 +46,45 @@ html[data-owner] .topbar{margin-bottom:18px}
 html[data-owner] .import-panel>h3{margin-bottom:16px}
 html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
 @media(max-width:700px){html[data-owner] #ownerBar{font-size:12px;padding:8px}html[data-owner] #ownerBar b{display:none}html[data-owner] #ownerBar button{padding:8px}}
+.summit{background:linear-gradient(112deg,#0e213e 20%,#234a82 70%,#558bcd);position:relative;overflow:hidden;border-radius:22px;color:white;isolation:isolate}
+.quarry{position:absolute;height:100%;right:0;bottom:0;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 36%)}
+.summit-copy{padding:32px 3.5%;background:linear-gradient(90deg,#102441 0%,#102441dd 31%,transparent 62%)}
+.scope{font-weight:600;color:#c5dafa;font-size:15px}
+#dashIncome{display:block;font-size:clamp(28px,3vw,48px);letter-spacing:-.04em;margin:8px 0 24px}
+.balance{display:flex;font-size:12px;color:#bed2ee;gap:22px}
+.balance div+div{border-left:1px solid #ffffff36;padding-left:22px}
+.balance b{display:block;margin-top:6px;color:white;font-size:clamp(15px,1.3vw,21px)}
+.insight-head{display:flex;align-items:center;justify-content:space-between;margin:23px 0 14px}
+.insight-head h2{margin:0;font-size:21px}
+#insightMonth{width:auto;min-width:135px;color:#254896;padding:9px 14px;background:white;border-radius:10px;border:1px solid #dae3ef;cursor:pointer;font:inherit}
+.visual-grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+#insights .panel{border-radius:18px;padding:22px}
+#insights h3{font-size:17px;letter-spacing:-.02em}
+#insights small,.plot-key{font-size:12px;color:#60718a}
+.parts{display:grid;grid-template-columns:45% 1fr;align-items:center;gap:5%;margin-top:20px;min-height:200px}
+.donut{position:relative;max-width:210px;width:100%;margin:auto}
+.donut svg{display:block;transform:rotate(-90deg);width:100%}
+.donut div{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:5px}
+.donut b{font-size:clamp(15px,1.5vw,24px);letter-spacing:-.04em}
+.key,.plot-key{display:flex;align-items:center;gap:8px}
+.key{padding:8px 0;font-size:13px}
+.key strong{margin-left:auto}
+.plot-key{margin:15px 0}
+.key i,.plot-key i{width:9px;height:9px;border-radius:50%;background:#3466ef}
+.plot-key i+i{margin-left:12px;background:#ffab42}
+.bar-plot{display:flex;overflow-x:auto;background:repeating-linear-gradient(#ebf0f7 0 1px,transparent 1px 37px);margin-bottom:12px}
+.pair{flex:1;min-width:41px;border:none;background:none;cursor:pointer;font:inherit;font-size:11px;color:#50657f;padding:0 3px 4px;border-radius:7px}
+.pair:hover,.pair[aria-pressed=true]{background:#e8efff;color:#224db6}
+.pair span{display:flex;gap:3px;height:148px;align-items:end;justify-content:center;margin-bottom:8px}
+.pair i{width:29%;max-width:22px;border-radius:5px 5px 0 0;background:#3466ef}
+.pair i+i{background:#ffab42}
+.rank{display:grid;grid-template-columns:105px 1fr 155px;gap:16px;align-items:center;padding:9px 0;font-size:13px}
+.rank strong{text-align:right;font-variant-numeric:tabular-nums}
+.rank span,.rank i{height:10px;border-radius:8px;display:block;background:#edf2fa}
+.rank i{background:linear-gradient(90deg,#365ee5,#6399ff)}
+.rank:nth-child(2) i{background:linear-gradient(90deg,#0e998b,#33ceae)}
+@media(max-width:1120px){.visual-grid{grid-template-columns:1fr}.parts{min-height:0}.quarry{right:-55px;height:87%}}
+@media(max-width:680px){.quarry{height:138px;right:-42px}.summit-copy{padding:22px 18px 126px;background:none}.balance{gap:10px;font-size:11px}.balance div+div{padding-left:10px}.balance b{font-size:13px}#dashIncome{margin-bottom:15px}.rank{grid-template-columns:83px 1fr 118px;gap:6px;font-size:11px}.key{font-size:11px;gap:4px}.donut b{font-size:13px}.parts{grid-template-columns:43% 1fr;gap:4%}#insights .panel{padding:16px}.visual-grid{gap:0}}
 </style></head>
 <body>
 <div id="gate"><div><strong>МОЙ АВТОПАРК</strong><h1 id="gateTitle">Загрузка данных…</h1><p role="status" id="gateStatus"></p></div></div>
@@ -82,8 +121,48 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
         <div class="top-actions"><span class="today" id="today"></span><button class="btn btn-ghost" id="desktopViewToggle" type="button">Версия ПК</button><button class="btn btn-ghost" id="exportAll">Экспорт данных</button><button type="button" class="btn btn-primary" id="openOwner" aria-haspopup="dialog">Админ</button></div>
       </header>
       <section class="page active" id="page-dashboard">
-        <div class="welcome"><div><div class="eyebrow light">ОБЗОР АВТОПАРКА</div><h2>Рабочая панель</h2><p>Основные показатели по вашим семи самосвалам.</p></div><div class="welcome-icon">▥</div></div>
-        <div class="stats-grid" id="dashboardStats"></div><div class="panel" id="transitcardStatus" aria-live="polite"><div class="empty-state">Проверяем синхронизацию TransitCard…</div></div><div class="panel fleet-alerts-panel"><div class="panel-head"><div><h3>Уведомления автопарка</h3><p>GPS и сроки обслуживания</p></div><span class="gps-updated" id="fleetAlertCount">Проверка</span></div><div id="fleetAlerts" class="recent-list"><div class="empty-state">Проверяем данные…</div></div></div>
+        <div class="summit">
+<svg viewBox="0 0 640 240" aria-hidden="true" class="quarry">
+<defs>
+<linearGradient id="sunset" x2="0" y2="1"><stop stop-color="#fff5c3"/><stop offset="1" stop-color="#ff9957"/></linearGradient>
+<linearGradient id="tipper" x2=".2" y2="1"><stop stop-color="#ffda67"/><stop offset=".5" stop-color="#ffa722"/><stop offset="1" stop-color="#ef6a1e"/></linearGradient>
+<linearGradient id="cabglass" x2="1" y2="1"><stop stop-color="#6fb8dc"/><stop offset=".6" stop-color="#255178"/><stop offset="1" stop-color="#11253f"/></linearGradient>
+<g id="tyre"><circle r="24" fill="#081529"/><circle r="19" fill="#263d57" stroke="#101c2f" stroke-width="4"/><circle r="12" fill="#96aec7"/><circle r="9" stroke="#344a61" stroke-width="4" stroke-dasharray="3 4" fill="#556882"/><circle r="4" fill="#cfe2ef"/></g>
+</defs>
+<circle cx="453" cy="104" r="79" fill="url(#sunset)"/>
+<path fill="#adc9f1" opacity=".42" d="M259 57h133l-41-4-20-6-52 7zm184 19h174l-38-4-22-9-24 2-23 6zM131 98h186l-74-7-21-9-30 9z"/>
+<path fill="#4974aa" d="M0 174L142 105l43 14 95-35 47 17 42-9 85 43 122-59 64 18v146H0Z"/>
+<path fill="#295184" d="M0 120l62-18 83 36 96-20 101 26 97-29 54 11 147-65v179H0Z"/>
+<path fill="#1b3864" d="M0 137l110 8 74 13 64-9 92 14 159-17 73-36 68-4v134H0Z"/>
+<path fill="#142e51" d="M0 199l169-18 174 7 193-10 104-31v93H0Z"/>
+<path d="M0 217l640-21m-233 35 196-19M125 231l162-12" stroke="#6288ae" stroke-width="3" opacity=".5"/>
+<g transform="translate(165 0)">
+<ellipse cx="225" cy="203" rx="191" ry="9" fill="#081631" opacity=".68"/>
+<path d="M80 164H387v19H80Z" fill="#0c1e39"/><path d="M159 173h98v18h-98z" fill="#667d95"/>
+<path d="M84 136h243l35 25H88z" fill="#102741"/>
+<path fill="#ed781c" d="M142 88l21 54 199 4 25-74z"/>
+<path fill="url(#tipper)" d="M139 82l28 52 192 6 24-62z"/>
+<path fill="#a84c19" d="M174 127l-13-36 209-3-15 44z"/>
+<path d="M174 124l-10-33 203-3-14 40z" fill="#f79523"/>
+<path d="M185 88l12 44m27-44 8 44m32-44 3 45m36-45-3 46m42-46-8 46" stroke="#ffc14a" stroke-width="8"/>
+<path d="M51 83l8-13 100 1 11 8 219-6-3 10-223 5-9-6Z" fill="#ffcd57"/>
+<path fill="url(#tipper)" d="M62 88l70-1 16 41v38l-28 3-17 20H39v-46z"/>
+<path d="M39 142l63 1 15-55-55 1z" fill="#ffbd36"/>
+<path d="M48 132l17-38h43l-10 39zm61 0 9-38h11l11 38z" fill="url(#cabglass)" stroke="#192e45" stroke-width="3"/>
+<path d="M68 97h18l-26 32H53zm23 0h6l-24 32h-6z" fill="#fff" opacity=".22"/>
+<path fill="#182c44" d="M42 146h54l-5 28H40z"/><path stroke="#607a94" stroke-width="2" d="M47 151h44m-45 6h44m-44 6h43m-43 6h42"/>
+<path d="M35 175h64v13H35z" fill="#91acc1"/><path fill="#fffae1" d="M39 176h11v6H39zm40 0h16v6H79z"/>
+<path d="M108 138h31v13h-34z" fill="#db711d"/><path d="M123 142h11" stroke="#162b40" stroke-width="3"/>
+<path d="M53 119H41v-13h16" fill="none" stroke="#132b46" stroke-width="5"/>
+<path d="M96 179l11-20h35l13 20m108-4 12-20h86l13 20" fill="none" stroke="#425975" stroke-width="9"/>
+<use href="#tyre" x="125" y="181"/><use href="#tyre" x="292" y="181"/><use href="#tyre" x="345" y="181"/>
+<path d="M176 161h67v28h-67z" fill="#a3b8c5"/><path d="M189 161v28m41-28v28" stroke="#475c73" stroke-width="5"/>
+</g></svg>
+<div class="summit-copy"><div class="scope">Доход самосвалов · <span id="scopeLabel"></span></div><strong id="dashIncome"></strong><div class="balance"><div>Расходы<b id="dashExpenses"></b></div><div>Итог с лизингом<b id="dashProfit"></b></div></div></div>
+</div>
+<div class="insight-head"><h2>Аналитика</h2><select id="insightMonth" aria-label="Период аналитики"></select></div>
+<div id="insights"></div>
+<div class="stats-grid" id="dashboardStats"></div><div class="panel" id="transitcardStatus" aria-live="polite"><div class="empty-state">Проверяем синхронизацию TransitCard…</div></div><div class="panel fleet-alerts-panel"><div class="panel-head"><div><h3>Уведомления автопарка</h3><p>GPS и сроки обслуживания</p></div><span class="gps-updated" id="fleetAlertCount">Проверка</span></div><div id="fleetAlerts" class="recent-list"><div class="empty-state">Проверяем данные…</div></div></div>
         <div class="content-grid">
           <div class="panel"><div class="panel-head"><div><h3>Состояние машин</h3><p>Государственные номера</p></div><button class="text-btn" data-goto="fleet">Весь автопарк →</button></div><div id="dashboardFleet" class="mini-fleet"></div></div>
           <div class="panel"><div class="panel-head"><div><h3>Последние операции</h3><p>Недавно добавленные записи</p></div></div><div id="recentOperations" class="recent-list"></div></div>
@@ -240,5 +319,5 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=142"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=143"></script>
 </body></html>
