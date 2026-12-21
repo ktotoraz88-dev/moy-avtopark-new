@@ -1487,18 +1487,19 @@ function dedupeVehicleSnapshots(records){
   }
   setLocks(true);
   setCloudStatus("Только просмотр");
+  let invite=window.takeFleetInvite?.()||"";
   const dialog=$("ownerDialog"),login=$("ownerLogin"),submit=$("enterOwner"),close=$("closeOwner"),message=$("loginStatus");
   $("openOwner").onclick=()=>{if(!ownerMode)dialog.showModal();};
   close.onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(submit.disabled)e.preventDefault();};
-  dialog.onclose=()=>{login.reset();$("confirmDevice").hidden=true;$("ownerPassword").disabled=true;message.textContent="";};
+  dialog.onclose=()=>{login.reset();message.textContent="";};
   login.onsubmit=async e=>{
     e.preventDefault();
     if(ownerMode||submit.disabled)return;
     submit.disabled=close.disabled=true;
     message.textContent="Проверяем доступ…";
     try{
-      const username=$("ownerEmail").value.trim(),password=$("ownerPassword").value;
+      const username=$("ownerEmail").value.trim();
       const code=username;
       const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code)));
       if(Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")!=="0c9f0fd37063249e2eed7ce5d216a62c7e354934ffb95f2cbd0f804666bc6b9a"){
@@ -1508,23 +1509,21 @@ function dedupeVehicleSnapshots(records){
       let {data:{session}}=await trusted.auth.getSession();
       if(session?.user?.id===ownerId)cloud=trusted;
       else{
-        if(!password){
-          $("confirmDevice").hidden=false;
-          $("ownerPassword").disabled=false;
-          $("ownerPassword").focus();
-          message.textContent="Подтвердите вход один раз. Чтобы потом вводить только логин, отметьте галочку и используйте «Закрыть админку».";
+        if(!invite){
+          message.textContent="Откройте личную ссылку для входа на этом устройстве.";
           return;
         }
-        cloud=$("rememberDevice").checked?trusted:viewer;
-        const tokens=await cloud.functions.invoke("fleet-owner-login",{body:{login:code,password}});
-        if(tokens.error){message.textContent="Не удалось войти. Проверьте пароль и подключение.";return;}
-        const response=await cloud.auth.setSession(tokens.data);
+        cloud=trusted;
+        const tokens=await viewer.functions.invoke("fleet-device-login",{body:{login:code,invite}});
+        if(tokens.error||!tokens.data?.token_hash){message.textContent="Не удалось активировать вход. Проверьте соединение и срок действия ссылки.";return;}
+        invite="";
+        const response=await trusted.auth.verifyOtp({type:"email",token_hash:tokens.data.token_hash});
         session=response.data?.session;
       }
       const data={session,user:session?.user},error=!session;
       if(error||data.user?.id!==ownerId){
         if(data?.session)await cloud.auth.signOut({scope:"local"});
-        message.textContent="Проверьте логин, пароль и право доступа.";
+        message.textContent="Не удалось подтвердить доступ владельца.";
         return;
       }
       const row=await readSnapshot(true);
@@ -1536,12 +1535,12 @@ function dedupeVehicleSnapshots(records){
       message.textContent="Не удалось подключиться. Попробуйте ещё раз.";
       cloud=viewer;
     }finally{
-      $("ownerPassword").value="";
+
       submit.disabled=close.disabled=false;
     }
   };
   document.documentElement.dataset.ready="1";
-  if(new URLSearchParams(location.search).has("admin"))dialog.showModal();
+  if(invite||new URLSearchParams(location.search).has("admin"))dialog.showModal();
   const gps=document.createElement("script");gps.src="gps.js?v=15";document.body.append(gps);
   setInterval(refreshCloudData,30000);
   window.addEventListener("focus",refreshCloudData);
