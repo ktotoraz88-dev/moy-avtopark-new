@@ -33,7 +33,7 @@ html[data-owner] #openOwner{display:none}
 <form id="ownerLogin" method="dialog">
 <button type="button" aria-label="Закрыть" id="closeOwner">×</button>
 <strong>МОЙ АВТОПАРК</strong><h2 id="loginTitle">Вход администратора</h2>
-<label>Логин<input id="ownerEmail" autofocus type="text" autocapitalize="none" autocomplete="username" required></label>
+<label>Логин<input id="ownerEmail" inputmode="numeric" pattern="[0-9]{6}" title="6 цифр без точек и пробелов" autofocus type="text" autocapitalize="none" autocomplete="username" required></label>
 <div id="confirmDevice" hidden><label>Пароль для подтверждения<input id="ownerPassword" disabled type="password" autocomplete="current-password" required></label><label><input id="rememberDevice" style="width:auto" type="checkbox"> Это моё устройство. Запомнить вход до выхода из аккаунта</label></div>
 <button class="btn btn-primary" id="enterOwner">Войти</button><p role="status" id="loginStatus"></p>
 </form></dialog>
@@ -220,5 +220,5 @@ html[data-owner] #openOwner{display:none}
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=137"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=138"></script>
 </body></html>
