@@ -221,36 +221,16 @@ function dedupeVehicleSnapshots(records){
   function isTripSummaryRow(x){const code=String(x?.objectCode||x?.object_code||"").trim().toUpperCase();return code==="ИТОГО";}
   function tripCityKey(city){const key=String(city||'').trim().toLowerCase();return ({'заинск':'zainsk','zainsk':'zainsk','альметьевск':'almetyevsk','almetyevsk':'almetyevsk','бугульма':'bugulma','bugulma':'bugulma','азнакаево':'aznakaevo','aznakaevo':'aznakaevo'})[key]||key;}
   function tripRevenueForVehicleMonth(vehicle,month){
-    const locked=(db.tripTotals||[]).filter(x=>String(x.period)===String(month)),trips=db.trips.filter(x=>!isTripSummaryRow(x)&&String(x.date||'').slice(0,7)===String(month));
-    let sum=total(trips.filter(x=>x.vehicle===vehicle),x=>x.amount);
-    for(const item of locked){const cityKey=tripCityKey(item.city),group=trips.filter(x=>tripCityKey(x.city)===cityKey),base=total(group,x=>x.amount),mine=total(group.filter(x=>x.vehicle===vehicle),x=>x.amount);if(base>0)sum+=(Number(item.amount)||0)*mine/base-mine;}
-    return sum;
+    return total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&String(x.date||'').slice(0,7)===String(month)),x=>x.amount);
   }
   function tripRevenueForMonth(month){
-    const locked=(db.tripTotals||[]).filter(x=>String(x.period)===String(month)),trips=db.trips.filter(x=>!isTripSummaryRow(x)&&String(x.date||'').slice(0,7)===String(month));
-    let sum=total(trips,x=>x.amount);
-    for(const item of locked){const cityKey=tripCityKey(item.city),group=trips.filter(x=>tripCityKey(x.city)===cityKey);sum+=(Number(item.amount)||0)-total(group,x=>x.amount);}
-    return sum;
+    return total(db.trips.filter(x=>!isTripSummaryRow(x)&&String(x.date||'').slice(0,7)===String(month)),x=>x.amount);
   }
   function tripRevenueForVehicleRange(vehicle,r){
-    const months=new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))].filter(x=>/^\d{4}-\d{2}$/.test(x)));let sum=0;
-    for(const month of months){
-      const start=month+'-01',end=month+'-'+String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,'0'),all=db.trips.filter(x=>!isTripSummaryRow(x)&&String(x.date||'').slice(0,7)===month),selected=all.filter(x=>inReportRange(x,r));
-      if(start>=r.from&&end<=r.to){sum+=tripRevenueForVehicleMonth(vehicle,month);continue;}
-      sum+=total(selected.filter(x=>x.vehicle===vehicle),x=>x.amount);
-      for(const item of (db.tripTotals||[]).filter(x=>String(x.period)===month)){const cityKey=tripCityKey(item.city),group=all.filter(x=>tripCityKey(x.city)===cityKey),base=total(group,x=>x.amount),mine=total(selected.filter(x=>x.vehicle===vehicle&&tripCityKey(x.city)===cityKey),x=>x.amount);if(base>0)sum+=(Number(item.amount)||0)*mine/base-mine;}
-    }
-    return sum;
+    return total(db.trips.filter(x=>!isTripSummaryRow(x)&&x.vehicle===vehicle&&inReportRange(x,r)),x=>x.amount);
   }
   function tripRevenueForRange(r){
-    const months=new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))].filter(x=>/^\d{4}-\d{2}$/.test(x)));let sum=0;
-    for(const month of months){
-      const start=month+'-01',end=month+'-'+String(new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate()).padStart(2,'0'),all=db.trips.filter(x=>!isTripSummaryRow(x)&&String(x.date||'').slice(0,7)===month),selected=all.filter(x=>inReportRange(x,r));
-      if(start>=r.from&&end<=r.to){sum+=tripRevenueForMonth(month);continue;}
-      sum+=total(selected,x=>x.amount);
-      for(const item of (db.tripTotals||[]).filter(x=>String(x.period)===month)){const cityKey=tripCityKey(item.city),group=all.filter(x=>tripCityKey(x.city)===cityKey),base=total(group,x=>x.amount),part=total(selected.filter(x=>tripCityKey(x.city)===cityKey),x=>x.amount);if(base>0)sum+=(Number(item.amount)||0)*part/base-part;}
-    }
-    return sum;
+    return total(db.trips.filter(x=>!isTripSummaryRow(x)&&inReportRange(x,r)),x=>x.amount);
   }
   function tripRevenueForVehicle(vehicle){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].filter(month=>/^\d{4}-\d{2}$/.test(month)).reduce((sum,month)=>sum+tripRevenueForVehicleMonth(vehicle,month),0);}
   function tripRevenueTotal(){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].filter(month=>/^\d{4}-\d{2}$/.test(month)).reduce((sum,month)=>sum+tripRevenueForMonth(month),0);}
