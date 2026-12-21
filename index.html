@@ -26,6 +26,18 @@ html[data-owner] #openOwner{display:none}
 .topbar .top-actions{margin-left:auto;justify-content:flex-end;flex-wrap:wrap}
 #ownerBar{position:sticky;top:0;z-index:1100;display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#11243e;color:white;padding:10px 18px;font-size:14px}
 #ownerBar button{margin-left:auto;background:#fff;color:#11243e;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}
+html[data-owner] :is([data-page="dashboard"],[data-page="reports"],#exportAll,#exportLeasing,[data-export],.bulk-delete-panel,.info-only,#vehicleGrid,#tripTotalsTable,.today){display:none!important}
+html[data-owner] .page>:not(.manual-panel,.import-panel,.repair-tabs,.repair-tab-panel,.fuel-control-panel,:has(#depreciationMonth),:has(#addVehicle),#vehicleDetail){display:none!important}
+html[data-owner] :is(.repair-tab-panel,#vehicleDetail)>:not(.manual-panel),html[data-owner] #page-fleet>.section-toolbar>div:not(.entry-picker){display:none!important}
+html[data-owner] #vehicleDetail{background:none;border:none;padding:0;box-shadow:none}
+html[data-owner] .page.active{max-width:1100px;margin-inline:auto}
+html[data-owner] .entry-picker{flex:1;max-width:420px}
+html[data-owner] #ownerBar{position:relative;gap:8px}
+html[data-owner] #ownerBar #leaveOwner{margin-left:0;background:transparent;color:white;border:1px solid #ffffff50}
+html[data-owner] .topbar{margin-bottom:18px}
+html[data-owner] .import-panel>h3{margin-bottom:16px}
+html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
+@media(max-width:700px){html[data-owner] #ownerBar{font-size:12px;padding:8px}html[data-owner] #ownerBar b{display:none}html[data-owner] #ownerBar button{padding:8px}}
 </style></head>
 <body>
 <div id="gate"><div><strong>МОЙ АВТОПАРК</strong><h1 id="gateTitle">Загрузка данных…</h1><p role="status" id="gateStatus"></p></div></div>
@@ -34,10 +46,10 @@ html[data-owner] #openOwner{display:none}
 <button type="button" aria-label="Закрыть" id="closeOwner">×</button>
 <strong>МОЙ АВТОПАРК</strong><h2 id="loginTitle">Вход администратора</h2>
 <label>Логин<input id="ownerEmail" inputmode="numeric" pattern="[0-9]{6}" title="6 цифр без точек и пробелов" autofocus type="text" autocapitalize="none" autocomplete="username" required></label>
-<div id="confirmDevice" hidden><label>Пароль для подтверждения<input id="ownerPassword" disabled type="password" autocomplete="current-password" required></label><label><input id="rememberDevice" style="width:auto" type="checkbox"> Запомнить вход на этом устройстве до выхода из аккаунта</label></div>
+<div id="confirmDevice" hidden><label>Пароль для подтверждения<input id="ownerPassword" disabled type="password" autocomplete="current-password" required></label><label><input id="rememberDevice" style="width:auto" type="checkbox"> Запомнить на личном устройстве и входить по логину</label></div>
 <button class="btn btn-primary" id="enterOwner">Войти</button><p role="status" id="loginStatus"></p>
 </form></dialog>
-<div class="owner-only" id="ownerBar"><b>Управление автопарком</b><span role="status" id="saveState"></span><button id="leaveOwner">Выйти</button></div>
+<div class="owner-only" id="ownerBar"><b>Ввод данных</b><span role="status" id="saveState"></span><button id="lockOwner">Закрыть админку</button><button id="leaveOwner">Выйти из аккаунта</button></div>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
       <div class="brand"><div class="brand-mark">А</div><div><b>МОЙ АВТОПАРК</b><small>Управление транспортом</small></div></div>
@@ -72,7 +84,7 @@ html[data-owner] #openOwner{display:none}
         <div class="notice"><b>GPS:</b> просмотр координат защищён кодом доступа; не публикуйте его на открытых страницах.</div>
       </section>
       <section class="page" id="page-fleet">
-        <div class="section-toolbar"><div><h2>Ваш автопарк</h2><p>Выберите машину, чтобы посмотреть её операции и загрузить отчёты.</p></div><button class="btn btn-primary" id="addVehicle">+ Добавить машину</button></div>
+        <div class="section-toolbar"><div><h2>Ваш автопарк</h2><p>Выберите машину, чтобы посмотреть её операции и загрузить отчёты.</p></div><div class="owner-only entry-picker"><label>Машина для выплаты<select id="entryVehicle"></select></label></div><button class="btn btn-primary" id="addVehicle">+ Добавить машину</button></div>
         <div class="vehicle-grid" id="vehicleGrid"></div><div class="panel vehicle-detail" id="vehicleDetail"><div class="empty-state">Выберите машину в списке выше.</div></div><div class="panel manual-panel bulk-delete-panel">
           <h3>Массовое удаление записей машины</h3>
           <p>Можно удалить только топливо, только штрафы, только комиссии или все записи машины вместе — за месяц, день или всё время.</p>
@@ -96,7 +108,7 @@ html[data-owner] #openOwner{display:none}
           <div class="panel-head"><div><h3>Расходы на топливо за сегодня</h3><p>По выбранной группе техники</p></div><span class="gps-updated" id="fuelTodayDate"></span></div>
           <div class="stats-grid compact" id="fuelTodayStats"></div>
         </div>
-        <div class="panel import-panel">
+        <div class="panel import-panel"><h3 class="owner-only">Добавить заправки</h3>
           <div class="form-grid">
             <label>Машина (если файл по одной карте)<select id="fuelVehicle"></select></label>
             <div class="wide">
@@ -221,5 +233,5 @@ html[data-owner] #openOwner{display:none}
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=139"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=140"></script>
 </body></html>
