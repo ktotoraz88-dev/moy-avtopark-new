@@ -95,6 +95,10 @@ function dedupeVehicleSnapshots(records){
       if(event==="SIGNED_OUT"||session&&session.user.id!==ownerId)location.replace(location.pathname);
     });
     $("page-leasing").hidden=false;
+    $("lockOwner").onclick=()=>{
+      if(dirty||busy){toast("Сначала дождитесь сохранения данных.");return;}
+      location.replace(location.pathname);
+    };
     $("leaveOwner").onclick=async()=>{
       if((dirty||busy)&&!confirm("Есть несохранённые изменения. Выйти без сохранения?"))return;
       window.onbeforeunload=null;
@@ -107,6 +111,12 @@ function dedupeVehicleSnapshots(records){
     document.querySelector(".main .eyebrow").textContent="ПАНЕЛЬ УПРАВЛЕНИЯ";
     setLocks(false);
     document.documentElement.dataset.owner="1";
+    for(const [page,label] of Object.entries({fleet:"Машины и выплаты",finance:"Расходы",gps:"Нормы топлива",trips:"Рейсы"})){
+      const button=document.querySelector('[data-page="'+page+'"]');
+      button.innerHTML="<span>+</span> "+label;
+    }
+    $("entryVehicle").onchange=()=>{selectedVehicle=$("entryVehicle").value;renderFleet();};
+    navigate("fuel");
     renderAll();
     setCloudStatus("Вход выполнен");
   }
@@ -271,6 +281,7 @@ function dedupeVehicleSnapshots(records){
     $("recentOperations").innerHTML=recent.length?recent.map(x=>`<div class="recent-item"><div><b>${esc(x.label)} · ${esc(x.vehicle)}</b><small>${dateRu(x.date)} · ${esc(x.description||x.category||x.title||"")}</small></div><span class="amount">${money(x.amount)}</span></div>`).join(""):'<div class="empty-state">Операций пока нет.</div>';
   }
   function renderFleet(){
+    if(ownerMode){options("entryVehicle");$("entryVehicle").value=selectedVehicle;}
     const v=selectedVehicle,vehicle=db.vehicles.find(x=>x.number===v)||{};
     const income=sumFin(v,"income")+tripRevenueForVehicle(v);
     const overhead=income*OVERHEAD_RATE;
@@ -692,7 +703,8 @@ function dedupeVehicleSnapshots(records){
     const cents=Math.round(amount*100),base=Math.floor(cents/count),remainder=cents-base*count;
     preview.innerHTML='<b>Предварительное распределение · '+money(cents/100)+'</b><div class="wheels-allocation-grid">'+WHEEL_VEHICLES.map((vehicle,i)=>'<div><span>'+esc(vehicle)+'</span><b>'+money((base+(i<remainder?1:0))/100)+'</b></div>').join("")+'</div>';
   }
-  function navigate(page){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",leasing:"Лизинг","vehicle-costs":"Документы и амортизация",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};$("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
+  function navigate(page){if(ownerMode&&["dashboard","reports"].includes(page))page="fuel";document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id==="page-"+page));document.querySelectorAll(".nav-link").forEach(b=>b.classList.toggle("active",b.dataset.page===page));const names={dashboard:"Главная",fleet:"Автопарк",fuel:"Топливо",fines:"Штрафы и комиссии",finance:"Финансы",leasing:"Лизинг","vehicle-costs":"Документы и амортизация",drivers:"Водители",repairs:"Ремонты",gps:"GPS-мониторинг",trips:"Рейсы",reports:"Отчёты"};if(ownerMode)Object.assign(names,{fleet:"Машины и выплаты",gps:"Нормы топлива",finance:"Расходы",repairs:"Ремонты и ТО"});
+    $("pageTitle").textContent=names[page]||"Мой автопарк";$("sidebar").classList.remove("open");}
   $("navigation").addEventListener("click",e=>{const b=e.target.closest("[data-page]");if(b)navigate(b.dataset.page);});
   document.addEventListener("change",e=>{const input=e.target.closest("input[data-edit-trip-date]");if(!input)return;const id=String(input.dataset.editTripDate||""),date=String(input.value||"");if(!/^\d{4}-\d{2}-\d{2}$/.test(date)){toast("Укажите корректную дату рейса.");return;}const trip=db.trips.find(x=>String(x.id)===id);if(!trip){toast("Рейс не найден. Обновите список.");return;}trip.date=date;save();toast("Дата рейса изменена на "+dateRu(date)+".");});
   document.addEventListener("click",e=>{const g=e.target.closest("[data-goto]");if(g)navigate(g.dataset.goto);const v=e.target.closest("[data-vehicle]");if(v){selectedVehicle=v.dataset.vehicle;renderFleet();}if(!ownerMode)return;const m=e.target.closest("[data-delete-maintenance]");if(m){db.maintenancePlans.splice(Number(m.dataset.deleteMaintenance),1);save();}const d=e.target.closest("[data-delete-driver]");if(d){const removed=db.drivers[Number(d.dataset.deleteDriver)];if(removed){const v=db.vehicles.find(x=>x.number===removed.vehicle);if(v&&v.assignedDriver===removed.name)delete v.assignedDriver;}db.drivers.splice(Number(d.dataset.deleteDriver),1);save();}const rec=e.target.closest("[data-delete-record]");if(rec){const kind=rec.dataset.deleteRecord,index=Number(rec.dataset.recordIndex);if(["fuel","fines","finance","repairs","leasing","vehicleCosts"].includes(kind)&&Number.isInteger(index)&&index>=0&&index<db[kind].length){if(window.confirm("Удалить эту запись?")){db[kind].splice(index,1);save();toast("Запись удалена.");}}}const clearTrips=e.target.closest("#deleteAllTrips");if(clearTrips){const count=db.trips.length;if(!count){toast("Список рейсов уже пуст.");return;}if(window.confirm("Удалить все "+count+" рейсов? Сохранённые итоги по городам останутся без изменений. Отменить удаление будет нельзя.")){db.trips=[];save();toast("Удалены все рейсы: "+count+". Итоги по городам сохранены.");}}const t=e.target.closest("[data-delete-trip]");if(t){db.trips=db.trips.filter(x=>String(x.id)!==String(t.dataset.deleteTrip));save();}});
@@ -1501,7 +1513,7 @@ function dedupeVehicleSnapshots(records){
           $("confirmDevice").hidden=false;
           $("ownerPassword").disabled=false;
           $("ownerPassword").focus();
-          message.textContent="При первом входе нужен пароль администратора. На личном устройстве отметьте «Запомнить вход».";
+          message.textContent="Подтвердите вход один раз. Чтобы потом вводить только логин, отметьте галочку и используйте «Закрыть админку».";
           return;
         }
         cloud=$("rememberDevice").checked?trusted:viewer;
@@ -1517,6 +1529,7 @@ function dedupeVehicleSnapshots(records){
         return;
       }
       const row=await readSnapshot(true);
+      $("lockOwner").hidden=cloud!==trusted;
       enableOwner(row);
       dialog.close();
     }catch{
