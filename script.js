@@ -2,36 +2,12 @@
   "use strict";
   const SUPABASE_URL = "https://tmojdzjbjdjsltpbbpbn.supabase.co";
   const SUPABASE_KEY = "sb_publishable_38HFD0PHkhVhTvSiYxMY4Q_AIi7ZNos";
-  const ownerMode=new URLSearchParams(location.search).has("admin");
+  let ownerMode=false,refreshing=false;
   const cloud=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,detectSessionInUrl:false,storageKey:"fleet-panel"}});
   const ownerId="dc9d668e-57de-42e4-9e60-1eb4b0bed5bf";
   const el=id=>document.getElementById(id);
   const status=msg=>{el("gateStatus").textContent=msg;};
   if(!cloud){status("Не удалось подключиться. Обновите страницу.");return;}
-  if(ownerMode){
-    el("gateTitle").textContent="Вход владельца";
-    el("credentials").hidden=false;
-    await new Promise(resolve=>{
-      el("ownerLogin").onsubmit=async event=>{
-        event.preventDefault();
-        el("enterOwner").disabled=true;
-        status("Проверяем доступ…");
-        try{
-          const {data,error}=await cloud.auth.signInWithPassword({email:el("ownerEmail").value.trim(),password:el("ownerPassword").value});
-          if(!error&&data.user?.id===ownerId){resolve();return;}
-          if(data.session)await cloud.auth.signOut({scope:"local"});
-          status("Проверьте логин, пароль и право доступа.");
-        }catch{status("Ошибка подключения. Попробуйте ещё раз.");}
-        finally{el("ownerPassword").value="";el("enterOwner").disabled=false;}
-      };
-    });
-    el("credentials").hidden=true;
-    el("gateTitle").textContent="Открываем панель…";
-    status("");
-    cloud.auth.onAuthStateChange((event,session)=>{
-      if(event==="SIGNED_OUT"||session&&session.user.id!==ownerId)location.replace(location.pathname);
-    });
-  }
   const SHARED_FLEET_ID = "00000000-0000-4000-8000-000000000001";
   const VEHICLES = ["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
   const WHEEL_VEHICLES = ["М232ОТ716","М243ОТ716","М852ОХ716","М874ОХ716","М903ОХ716","Х033ТЕ716","Х561ТВ716"];
@@ -92,8 +68,8 @@ function dedupeVehicleSnapshots(records){
     $("cloudStatus").textContent=msg;
     $("saveState").textContent=msg;
   }
-  async function readSnapshot(){
-    const query=ownerMode?cloud.from("fleet_app_data").select("data,updated_at").eq("user_id",SHARED_FLEET_ID):cloud.rpc("fleet_view_snapshot");
+  async function readSnapshot(asOwner=ownerMode){
+    const query=asOwner?cloud.from("fleet_app_data").select("data,updated_at").eq("user_id",SHARED_FLEET_ID):cloud.rpc("fleet_view_snapshot");
     const {data,error}=await query.single();
     if(error||!data?.updated_at||!Array.isArray(data.data?.vehicles)||!Array.isArray(data.data.trips))throw Error("Нет доступа к данным");
     return data;
@@ -109,7 +85,12 @@ function dedupeVehicleSnapshots(records){
   }
   try{applySnapshot(await readSnapshot());}
   catch{el("gateTitle").textContent="Данные недоступны";status("Обновите страницу для повторного подключения. Запись отключена.");return;}
-  if(ownerMode){
+  function enableOwner(row){
+    applySnapshot(row);
+    ownerMode=true;
+    cloud.auth.onAuthStateChange((event,session)=>{
+      if(event==="SIGNED_OUT"||session&&session.user.id!==ownerId)location.replace(location.pathname);
+    });
     $("page-leasing").hidden=false;
     $("leaveOwner").onclick=async()=>{
       if((dirty||busy)&&!confirm("Есть несохранённые изменения. Выйти без сохранения?"))return;
@@ -117,8 +98,17 @@ function dedupeVehicleSnapshots(records){
       try{await cloud.auth.signOut({scope:"local"});}finally{location.replace(location.pathname);}
     };
     window.onbeforeunload=e=>{if(dirty||busy){e.preventDefault();e.returnValue="";}};
-  }else{
-    const filter=$("fineVehicle").closest("label");
+    filterHome.prepend(filter);
+    filter.firstChild.textContent=filterTitle;
+    document.querySelector('[data-page="vehicle-costs"]').innerHTML="<span>▣</span> Документы и амортизация";
+    document.querySelector(".main .eyebrow").textContent="ПАНЕЛЬ УПРАВЛЕНИЯ";
+    setLocks(false);
+    document.documentElement.dataset.owner="1";
+    renderAll();
+    setCloudStatus("Вход выполнен");
+  }
+  const filter=$("fineVehicle").closest("label"),filterHome=filter.parentElement,filterTitle=filter.firstChild.textContent;
+  {
     filter.firstChild.textContent="Машина";
     $("fineTable").closest(".panel").prepend(filter);
     $("page-fleet").querySelector("h2 + p").textContent="Выберите машину для просмотра операций.";
@@ -154,14 +144,15 @@ function dedupeVehicleSnapshots(records){
     }finally{busy=false;}
   }
   async function refreshCloudData(){
-    if(ownerMode||busy||document.hidden)return;
-    busy=true;
+    if(ownerMode||refreshing||document.hidden)return;
+    refreshing=true;
     try{
       const row=await readSnapshot();
+      if(ownerMode)return;
       if(row.updated_at!==cloudUpdatedAt){applySnapshot(row);renderAll();}
       setCloudStatus("Только просмотр");
-    }catch{setCloudStatus("Не удалось обновить данные");}
-    finally{busy=false;}
+    }catch{if(!ownerMode)setCloudStatus("Не удалось обновить данные");}
+    finally{refreshing=false;}
   }
   function toast(msg){const t=$("toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2600);}
   function total(list,fn){return list.reduce((s,x)=>s+(Number(fn(x))||0),0);}
@@ -1466,14 +1457,46 @@ function dedupeVehicleSnapshots(records){
   $("vehicleEarningsSelect").addEventListener("change",renderVehicleMonthlyEarnings);
 
   renderAll();
-  setCloudStatus(ownerMode?"Вход выполнен":"Только просмотр");
-  if(ownerMode)document.documentElement.dataset.owner="1";
-  else {
-    $("depreciationMonth").closest(".panel").style.setProperty("display","none","important");
-    document.querySelectorAll(".manual-panel,.import-panel,.fuel-control-panel,#repairPanelWheels").forEach(panel=>panel.inert=true);
-    document.querySelectorAll("#addVehicle,#deleteAllTrips,#exportAll,#clearGpsEvents").forEach(button=>button.disabled=true);
+  function setLocks(locked){
+    const panel=$("depreciationMonth").closest(".panel");
+    if(locked)panel.style.setProperty("display","none","important");
+    else panel.style.removeProperty("display");
+    document.querySelectorAll(".manual-panel,.import-panel,.fuel-control-panel,#repairPanelWheels").forEach(panel=>panel.inert=locked);
+    document.querySelectorAll("#addVehicle,#deleteAllTrips,#exportAll,#clearGpsEvents").forEach(button=>button.disabled=locked);
   }
+  setLocks(true);
+  setCloudStatus("Только просмотр");
+  const dialog=$("ownerDialog"),login=$("ownerLogin"),submit=$("enterOwner"),close=$("closeOwner"),message=$("loginStatus");
+  $("openOwner").onclick=()=>{if(!ownerMode)dialog.showModal();};
+  close.onclick=()=>dialog.close();
+  dialog.oncancel=e=>{if(submit.disabled)e.preventDefault();};
+  dialog.onclose=()=>{login.reset();message.textContent="";};
+  login.onsubmit=async e=>{
+    e.preventDefault();
+    if(ownerMode||submit.disabled)return;
+    submit.disabled=close.disabled=true;
+    message.textContent="Проверяем доступ…";
+    try{
+      const {data,error}=await cloud.auth.signInWithPassword({email:$("ownerEmail").value.trim(),password:$("ownerPassword").value});
+      if(error||data.user?.id!==ownerId){
+        if(data?.session)await cloud.auth.signOut({scope:"local"});
+        message.textContent="Проверьте логин, пароль и право доступа.";
+        return;
+      }
+      const row=await readSnapshot(true);
+      enableOwner(row);
+      dialog.close();
+    }catch{
+      if(ownerMode){location.replace(location.pathname);return;}
+      message.textContent="Не удалось подключиться. Попробуйте ещё раз.";
+      await cloud.auth.signOut({scope:"local"}).catch(()=>{});
+    }finally{
+      $("ownerPassword").value="";
+      submit.disabled=close.disabled=false;
+    }
+  };
   document.documentElement.dataset.ready="1";
+  if(new URLSearchParams(location.search).has("admin"))dialog.showModal();
   const gps=document.createElement("script");gps.src="gps.js?v=15";document.body.append(gps);
   setInterval(refreshCloudData,30000);
   window.addEventListener("focus",refreshCloudData);
