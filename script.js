@@ -3,7 +3,10 @@
   const SUPABASE_URL = "https://tmojdzjbjdjsltpbbpbn.supabase.co";
   const SUPABASE_KEY = "sb_publishable_38HFD0PHkhVhTvSiYxMY4Q_AIi7ZNos";
   let ownerMode=false,refreshing=false;
-  const cloud=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,detectSessionInUrl:false,storageKey:"fleet-panel"}});
+  let cloud=window.supabase?.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:false,detectSessionInUrl:false,storageKey:"fleet-panel"}});
+  const viewer=cloud;
+  const deviceClient=()=>window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,detectSessionInUrl:false,storageKey:"fleet-trusted-device"}});
+  let trusted;
   const ownerId="dc9d668e-57de-42e4-9e60-1eb4b0bed5bf";
   const el=id=>document.getElementById(id);
   const status=msg=>{el("gateStatus").textContent=msg;};
@@ -69,7 +72,7 @@ function dedupeVehicleSnapshots(records){
     $("saveState").textContent=msg;
   }
   async function readSnapshot(asOwner=ownerMode){
-    const query=asOwner?cloud.from("fleet_app_data").select("data,updated_at").eq("user_id",SHARED_FLEET_ID):cloud.rpc("fleet_view_snapshot");
+    const query=asOwner?cloud.from("fleet_app_data").select("data,updated_at").eq("user_id",SHARED_FLEET_ID):viewer.rpc("fleet_view_snapshot");
     const {data,error}=await query.single();
     if(error||!data?.updated_at||!Array.isArray(data.data?.vehicles)||!Array.isArray(data.data.trips))throw Error("Нет доступа к данным");
     return data;
@@ -166,7 +169,8 @@ function dedupeVehicleSnapshots(records){
   function fleetVehicleCostRows(){return db.vehicleCosts.filter(x=>VEHICLES.includes(x.vehicle));}
   function fleetTripRevenueForMonth(m){return VEHICLES.reduce((n,v)=>n+tripRevenueForVehicleMonth(v,m),0);}
   function fleetTripRevenueForRange(r){return VEHICLES.reduce((n,v)=>n+tripRevenueForVehicleRange(v,r),0);}
-  function fleetIncomeTotal(){return total(fleetFinanceRows().filter(x=>x.type==="income"),x=>x.amount)+VEHICLES.reduce((n,v)=>n+tripRevenueForVehicle(v),0);}
+  const fleetAdjustment=-2004237.66; // Сверка общего дохода на 21.12.2026, без распределения по машинам
+  function fleetIncomeTotal(){return fleetAdjustment+total(fleetFinanceRows().filter(x=>x.type==="income"),x=>x.amount)+VEHICLES.reduce((n,v)=>n+tripRevenueForVehicle(v),0);}
   function vFines(v,type){return db.fines.filter(x=>x.vehicle===v&&(!type||x.type===type));}
   function vRepairs(v){return db.repairs.filter(x=>x.vehicle===v);}
   function vFinance(v,type){return db.finance.filter(x=>x.vehicle===v&&(!type||x.type===type));}
@@ -203,7 +207,7 @@ function dedupeVehicleSnapshots(records){
   }
   function tripRevenueForVehicle(vehicle){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].filter(month=>/^\d{4}-\d{2}$/.test(month)).reduce((sum,month)=>sum+tripRevenueForVehicleMonth(vehicle,month),0);}
   function tripRevenueTotal(){return [...new Set([...db.trips.map(x=>String(x.date||'').slice(0,7)),...(db.tripTotals||[]).map(x=>String(x.period))])].filter(month=>/^\d{4}-\d{2}$/.test(month)).reduce((sum,month)=>sum+tripRevenueForMonth(month),0);}
-  function revenueTotal(){return total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+tripRevenueTotal();}
+  function revenueTotal(){return fleetAdjustment+total(db.finance.filter(x=>x.type==='income'),x=>x.amount)+tripRevenueTotal();}
   function overheadTotal(){return revenueTotal()*OVERHEAD_RATE;}
   function sumLeasing(v){return total(db.leasing.filter(x=>x.vehicle===v),x=>x.amount);}
   function sumVehicleCosts(v){return total(db.vehicleCosts.filter(x=>x.vehicle===v),x=>x.amount);}
@@ -244,7 +248,7 @@ function dedupeVehicleSnapshots(records){
       cardStat("Машин в автопарке",new Set(db.vehicles.map(v=>String(v?.number||"").trim()).filter(Boolean)).size,"Вся техника","▤"),
       cardStat("Топливо всей техники",money(fuel),"Самосвалы: "+money(total(db.fuel.filter(x=>VEHICLES.includes(x.vehicle)),x=>x.amount))+" · Другая техника: "+money(total(db.fuel.filter(x=>!VEHICLES.includes(x.vehicle)),x=>x.amount)),"⛽"),
       cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
-      cardStat("Прибыль самосвалов",money(income-expenses),"Только 7 самосвалов · все учтённые расходы","↗")
+      cardStat("Прибыль самосвалов",money(income-expenses),"Доходы: "+money(income)+" · 7 самосвалов","↗")
     ].join("");
     renderTransitcardStatus();
     const equipmentGroups=[
@@ -612,7 +616,7 @@ function dedupeVehicleSnapshots(records){
     const expenses=total(financeExpenseRows(fleetFinanceRows()),x=>x.amount)+total(db.fuel.filter(x=>VEHICLES.includes(x.vehicle)),x=>x.amount)+total(db.fines.filter(x=>VEHICLES.includes(x.vehicle)),x=>x.amount)+salary+income*OVERHEAD_RATE+leasing+total(fleetRepairRows(),x=>x.amount)+total(fleetVehicleCostRows(),x=>x.amount)+totalDepreciationAll();
     const result=income-expenses,resultWithoutLeasing=result+leasing;
     const headline=$("financeHeadline");
-    if(headline)headline.innerHTML='<div class="finance-big-card"><span>ДОХОДЫ САМОСВАЛОВ</span><strong>'+money(income)+'</strong><small>Только семь самосвалов</small></div><div class="finance-big-card"><span>РАСХОДЫ САМОСВАЛОВ</span><strong>'+money(expenses)+'</strong><small>Финансовые расходы, ремонты, лизинг и прочие затраты</small></div><div class="finance-big-card '+(result>=0?"profit":"loss")+'"><span>ПРИБЫЛЬ / УБЫТОК САМОСВАЛОВ</span><strong>'+money(result)+'</strong><small>С учётом лизинга</small></div><div class="finance-big-card '+(resultWithoutLeasing>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ БЕЗ ЛИЗИНГА</span><strong>'+money(resultWithoutLeasing)+'</strong><small>Доходы минус расходы, кроме лизинга</small></div>';
+    if(headline)headline.innerHTML='<div class="finance-big-card"><span>ДОХОДЫ САМОСВАЛОВ</span><strong>'+money(income)+'</strong><small>7 самосвалов · общая корректировка '+money(fleetAdjustment)+' без распределения по машинам</small></div><div class="finance-big-card"><span>РАСХОДЫ САМОСВАЛОВ</span><strong>'+money(expenses)+'</strong><small>Финансовые расходы, ремонты, лизинг и прочие затраты</small></div><div class="finance-big-card '+(result>=0?"profit":"loss")+'"><span>ПРИБЫЛЬ / УБЫТОК САМОСВАЛОВ</span><strong>'+money(result)+'</strong><small>С учётом лизинга</small></div><div class="finance-big-card '+(resultWithoutLeasing>=0?"profit":"loss")+'"><span>ФИНАНСОВЫЙ РЕЗУЛЬТАТ БЕЗ ЛИЗИНГА</span><strong>'+money(resultWithoutLeasing)+'</strong><small>Доходы минус расходы, кроме лизинга</small></div>';
     const el=$("financeStats");
     if(el)el.innerHTML=[cardStat("Рейсы",db.trips.length,"Учтено рейсов","⇄"),cardStat("Финансовые операции",db.finance.filter(x=>!isDriverSalary(x)).length,"Поступления и расходы","▤"),cardStat("Амортизация",money(totalDepreciationAll()),"Расчёт по пробегу","↘")].join("");
     const status=$("financeRenderStatus");
@@ -1470,7 +1474,7 @@ function dedupeVehicleSnapshots(records){
   $("openOwner").onclick=()=>{if(!ownerMode)dialog.showModal();};
   close.onclick=()=>dialog.close();
   dialog.oncancel=e=>{if(submit.disabled)e.preventDefault();};
-  dialog.onclose=()=>{login.reset();message.textContent="";};
+  dialog.onclose=()=>{login.reset();$("confirmDevice").hidden=true;$("ownerPassword").disabled=true;message.textContent="";};
   login.onsubmit=async e=>{
     e.preventDefault();
     if(ownerMode||submit.disabled)return;
@@ -1478,14 +1482,29 @@ function dedupeVehicleSnapshots(records){
     message.textContent="Проверяем доступ…";
     try{
       const username=$("ownerEmail").value.trim(),password=$("ownerPassword").value;
-      let result;
-      if(username.includes("@")){
-        result=await cloud.auth.signInWithPassword({email:username,password});
-      }else{
-        const tokens=await cloud.functions.invoke("fleet-owner-login",{body:{login:username,password}});
-        result=tokens.error?tokens:await cloud.auth.setSession(tokens.data);
+      const code=username.replaceAll(".","");
+      const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(code)));
+      if(Array.from(digest,x=>x.toString(16).padStart(2,"0")).join("")!=="877c6f102ed17d0b55a207028f9f2e804a2add59da35e78774883515c5cda7bd"){
+        message.textContent="Проверьте логин.";return;
       }
-      const {data,error}=result;
+      trusted??=deviceClient();
+      let {data:{session}}=await trusted.auth.getSession();
+      if(session?.user?.id===ownerId)cloud=trusted;
+      else{
+        if(!password){
+          $("confirmDevice").hidden=false;
+          $("ownerPassword").disabled=false;
+          $("ownerPassword").focus();
+          message.textContent="Подтвердите устройство действующим паролем.";
+          return;
+        }
+        cloud=$("rememberDevice").checked?trusted:viewer;
+        const tokens=await cloud.functions.invoke("fleet-owner-login",{body:{login:"160312",password}});
+        if(tokens.error){message.textContent="Не удалось войти. Проверьте пароль и подключение.";return;}
+        const response=await cloud.auth.setSession(tokens.data);
+        session=response.data?.session;
+      }
+      const data={session,user:session?.user},error=!session;
       if(error||data.user?.id!==ownerId){
         if(data?.session)await cloud.auth.signOut({scope:"local"});
         message.textContent="Проверьте логин, пароль и право доступа.";
@@ -1497,7 +1516,7 @@ function dedupeVehicleSnapshots(records){
     }catch{
       if(ownerMode){location.replace(location.pathname);return;}
       message.textContent="Не удалось подключиться. Попробуйте ещё раз.";
-      await cloud.auth.signOut({scope:"local"}).catch(()=>{});
+      cloud=viewer;
     }finally{
       $("ownerPassword").value="";
       submit.disabled=close.disabled=false;
