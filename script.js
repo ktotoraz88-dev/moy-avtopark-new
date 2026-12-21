@@ -1477,7 +1477,15 @@ function dedupeVehicleSnapshots(records){
     submit.disabled=close.disabled=true;
     message.textContent="Проверяем доступ…";
     try{
-      const {data,error}=await cloud.auth.signInWithPassword({email:$("ownerEmail").value.trim(),password:$("ownerPassword").value});
+      const username=$("ownerEmail").value.trim(),password=$("ownerPassword").value;
+      let result;
+      if(username.includes("@")){
+        result=await cloud.auth.signInWithPassword({email:username,password});
+      }else{
+        const tokens=await cloud.functions.invoke("fleet-owner-login",{body:{login:username,password}});
+        result=tokens.error?tokens:await cloud.auth.setSession(tokens.data);
+      }
+      const {data,error}=result;
       if(error||data.user?.id!==ownerId){
         if(data?.session)await cloud.auth.signOut({scope:"local"});
         message.textContent="Проверьте логин, пароль и право доступа.";
