@@ -309,13 +309,15 @@ function dedupeVehicleSnapshots(records){
       const chosen=dashboardGroupTotals(groupMap.get(selectedDashboardGroup)||[],selected);
       const income=chosen.income;
       const sum=list=>total(list,x=>x.amount);
+      const selectedVehicles=new Set(groupMap.get(selectedDashboardGroup)||[]);
+      const selectedRows=list=>list.filter(x=>selectedVehicles.has(x.vehicle)&&(!selected||String(x.date||"").slice(0,7)===selected));
       const parts=[
-        ["Лизинг",sum(r?r.leasing:fleetLeasingRows()),"#3466ef"],
-        ["Зарплата",r?r.salary:totalDriverSalary(),"#19ae9b"],
-        ["Топливо",sum(r?r.fuel:db.fuel.filter(x=>VEHICLES.includes(x.vehicle))),"#f9a635"],
+        ["Лизинг",sum(selectedRows(db.leasing)),"#3466ef"],
+        ["Зарплата",sum(payroll.filter(x=>selectedVehicles.has(x.vehicle)&&(!selected||String(x.date||"").slice(0,7)===selected))),"#19ae9b"],
+        ["Топливо",sum(selectedRows(db.fuel)),"#f9a635"],
         ["Накладные",income*OVERHEAD_RATE,"#9172df"],
-        ["Ремонт",sum(r?r.repairs:fleetRepairRows()),"#ef7080"],
-        ["Прочее",sum(financeExpenseRows(r?r.finance:fleetFinanceRows()))+sum(r?r.vehicleCosts:fleetVehicleCostRows())+sum(r?r.fines:db.fines.filter(x=>VEHICLES.includes(x.vehicle)))+(r?r.depreciation:totalDepreciationAll()),"#7993ad"]
+        ["Ремонт",sum(selectedRows(db.repairs)),"#ef7080"],
+        ["Прочее",sum(financeExpenseRows(selectedRows(db.finance)))+sum(selectedRows(db.vehicleCosts))+sum(selectedRows(db.fines))+(selected?total([...selectedVehicles],v=>depreciationForMonth(v,selected)):total([...selectedVehicles],v=>depreciationForAll(v))),"#7993ad"]
       ].sort((a,b)=>b[1]-a[1]);
       const expenses=chosen.expenses,result=chosen.result;
       $("scopeLabel").textContent=selectedDashboardGroup+" · "+(selected?label(selected):"всё время");
