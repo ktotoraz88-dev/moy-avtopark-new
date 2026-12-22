@@ -132,6 +132,15 @@ body{background:radial-gradient(ellipse at 86% 0,#c9dffc,transparent 58%),var(--
 .net-row i{position:absolute;height:100%;left:50%;background:linear-gradient(90deg,#159f97,#5ee9c2);border-radius:0 6px 6px 0}
 .net-row.minus i{right:50%;left:auto;background:linear-gradient(90deg,#ff916f,#d85a61);border-radius:6px 0 0 6px}
 @media(max-width:680px){#reportStats,#fleetMix{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.machine-badge{padding:10px;gap:7px}.machine-badge svg{width:28px}.machine-badge small{font-size:10px}.net-row{grid-template-columns:76px 1fr 112px;font-size:11px;gap:5px}#netPanel,.page>.section-toolbar,.report-filter{padding:14px}.report-filter label{width:100%;justify-content:space-between}.sign-key{display:none}.page .stat-card .stat-value{font-size:15px}.page>.section-toolbar{flex-wrap:wrap}}
+#vehicleGrid{grid-auto-flow:row dense;overflow-anchor:none}
+#vehicleDetail[hidden]{display:none!important}
+#vehicleGrid>#vehicleDetail{grid-column:1/-1;margin:0 0 6px;border:1px solid #91b9f4;border-top:4px solid #245ddc;min-width:0}
+#vehicleGrid .vehicle-card{position:relative;scroll-margin-top:12px;min-width:0;overflow-wrap:anywhere}
+#vehicleGrid .vehicle-card:after{content:"＋";position:absolute;right:13px;top:13px;font-size:19px;color:#245ddc}
+#vehicleGrid .vehicle-card.selected:after{content:"−"}
+#collapseVehicle{flex-shrink:0;color:#194da2;background:#e1ecff}
+#vehicleDetail .vehicle-detail-head h3{overflow-wrap:anywhere}
+@media(max-width:600px){#vehicleDetail .vehicle-detail-head{flex-wrap:wrap}#vehicleDetail .vehicle-detail-head h3{font-size:15px}#vehicleDetail .detail-metric{overflow-wrap:anywhere;min-width:0}}
 </style></head>
 <body>
 <div id="gate"><div><strong>МОЙ АВТОПАРК</strong><h1 id="gateTitle">Загрузка данных…</h1><p role="status" id="gateStatus"></p></div></div>
@@ -217,7 +226,7 @@ body{background:radial-gradient(ellipse at 86% 0,#c9dffc,transparent 58%),var(--
         <div class="notice"><b>GPS:</b> просмотр координат защищён кодом доступа; не публикуйте его на открытых страницах.</div>
       </section>
       <section class="page" id="page-fleet">
-        <div class="section-toolbar"><div><h2>Ваш автопарк</h2><p>Выберите машину, чтобы посмотреть её операции и загрузить отчёты.</p></div><div class="owner-only entry-picker"><label>Машина для выплаты<select id="entryVehicle"></select></label></div><button class="btn btn-primary" id="addVehicle">+ Добавить машину</button></div>
+        <div class="section-toolbar"><div><h2>Ваш автопарк</h2><p>Нажмите на машину, чтобы раскрыть или свернуть её карточку.</p></div><div class="owner-only entry-picker"><label>Машина для выплаты<select id="entryVehicle"></select></label></div><button class="btn btn-primary" id="addVehicle">+ Добавить машину</button></div>
         <div class="vehicle-grid" id="vehicleGrid"></div><div class="panel vehicle-detail" id="vehicleDetail"><div class="empty-state">Выберите машину в списке выше.</div></div><div class="panel manual-panel bulk-delete-panel">
           <h3>Массовое удаление записей машины</h3>
           <p>Можно удалить только топливо, только штрафы, только комиссии или все записи машины вместе — за месяц, день или всё время.</p>
@@ -371,5 +380,5 @@ body{background:radial-gradient(ellipse at 86% 0,#c9dffc,transparent 58%),var(--
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=144"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=145"></script>
 </body></html>
