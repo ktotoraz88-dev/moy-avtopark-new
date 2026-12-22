@@ -301,7 +301,7 @@ function dedupeVehicleSnapshots(records){
     const label=k=>new Date(k+"-01T12:00:00").toLocaleString("ru-RU",{month:"short",year:"numeric"}).replace(" г.","");
     m.innerHTML='<option value="">Всё время</option>'+months.slice().reverse().map(k=>'<option value="'+k+'">'+label(k)+'</option>').join("");
     m.value=dates.has(previous)?previous:"";
-    const series=months.map(k=>[k,reportPeriod(k)]);
+    const series=months.map(k=>{const a=dashboardGroupTotals(dashboardVehicleGroups().get(selectedDashboardGroup)||[],k);return [k,{income:a.income,expense:a.expenses}];});
     function draw(){
       const selected=m.value, r=series.find(([k])=>k===selected)?.[1];
       const groupMap=dashboardVehicleGroups();
@@ -324,6 +324,7 @@ function dedupeVehicleSnapshots(records){
       $("dashIncome").textContent=money(income);
       $("dashExpenses").textContent=money(expenses);
       $("dashProfit").textContent=money(result);
+      const summary=$("dashboardStats")?.lastElementChild;if(summary){summary.querySelector(".stat-value").textContent=money(result);summary.querySelector(".stat-note").textContent=selectedDashboardGroup+" · "+(selected?label(selected):"всё время");}
       $("dashProfit").style.color=result<0?"#ffbb9a":"#86f3db";
       const short=n=>n>=1e6?(n/1e6).toLocaleString("ru-RU",{maximumFractionDigits:2})+" млн":money(n);
       const pct=n=>expenses?100*n/expenses:0;
@@ -334,7 +335,7 @@ function dedupeVehicleSnapshots(records){
       }).join("");
       const peak=Math.max(1,...series.flatMap(([,a])=>[a.income,a.expense]));
       const bars=series.map(([k,a])=>'<button type="button" class="pair" data-period="'+k+'" aria-pressed="'+(k===selected)+'" title="'+label(k)+' · Доходы '+money(a.income)+' · Расходы '+money(a.expense)+'"><span><i style="height:'+100*a.income/peak+'%"></i><i style="height:'+100*a.expense/peak+'%"></i></span>'+label(k).split(" ")[0]+(months[0].slice(0,4)!==months[months.length-1].slice(0,4)?" "+k.slice(2,4):"")+'</button>').join("");
-      const ranking=reportVehicles().map(v=>[v,(selected?tripRevenueForVehicleMonth(v,selected):tripRevenueForVehicle(v))+sum(vFinance(v,"income").filter(x=>!selected||x.date?.startsWith(selected)))]).filter(([v,n])=>n||WHEEL_VEHICLES.includes(v)).sort((a,b)=>b[1]-a[1]);
+      const ranking=[...selectedVehicles].map(v=>[v,(selected?tripRevenueForVehicleMonth(v,selected):tripRevenueForVehicle(v))+sum(vFinance(v,"income").filter(x=>!selected||x.date?.startsWith(selected)))]).filter(([v,n])=>n||WHEEL_VEHICLES.includes(v)).sort((a,b)=>b[1]-a[1]);
       const legend=parts.map(([title,n,color])=>'<div class="key"><i style="background:'+color+'"></i>'+title+'<strong>'+pct(n).toFixed(1).replace(".",",")+'%</strong></div>').join("");
       $("insights").innerHTML='<div class="visual-grid"><div class="panel"><h3>Доходы и расходы</h3><div class="plot-key"><i></i>Доходы <i></i>Расходы</div><div class="bar-plot">'+(bars||"Рейсов пока нет")+'</div><small>Выбери столбец для просмотра месяца</small></div>'+
       '<div class="panel"><h3>Структура расходов</h3><div class="parts"><div class="donut"><svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="49" fill="none" stroke="#edf2f8" stroke-width="15"/>'+arcs+'</svg><div><b>'+short(expenses)+'</b><small>Расходы, ₽</small></div></div><div>'+legend+'</div></div></div></div>'+
@@ -351,7 +352,7 @@ function dedupeVehicleSnapshots(records){
       cardStat("Машин в автопарке",new Set(db.vehicles.map(v=>String(v?.number||"").trim()).filter(Boolean)).size,"Вся техника","▤"),
       cardStat("Топливо всей техники",money(fuel),"Самосвалы: "+money(total(db.fuel.filter(x=>dumpTruck(x.vehicle)),x=>x.amount))+" · Другая техника: "+money(total(db.fuel.filter(x=>!dumpTruck(x.vehicle)),x=>x.amount)),"⛽"),
       cardStat("Штрафы и комиссии",money(fines+comm),"Штрафы: "+money(fines)+" · комиссии: "+money(comm),"₽"),
-      cardStat("Итог с лизингом",money(income-expenses),"Доходы: "+money(income)+" · весь период","↗")
+      cardStat("Итог с лизингом",money(dashboardGroupTotals(dashboardVehicleGroups().get(selectedDashboardGroup)||[],$("insightMonth").value).result),esc(selectedDashboardGroup),"↗")
     ].join("");
     renderTransitcardStatus();
     const equipmentGroups=[
