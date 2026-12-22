@@ -351,7 +351,7 @@ body{background:radial-gradient(ellipse at 86% 0,#c9dffc,transparent 58%),var(--
       <section class="page" id="page-trips">
         <div class="section-toolbar"><div><h2>Учёт рейсов</h2><p>Записывайте поездки по каждой машине. Пока рейсы добавляются вручную — автоматическое определение через GPStat ещё не подтверждено.</p></div><button class="btn btn-ghost" data-export="trips">Скачать CSV</button></div>
         <div class="stats-grid compact" id="tripStats"></div>
-<div class="panel"><h3>Доход по технике</h3><p class="help" id="registerReview"></p><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Записей</th><th>Доход с НДС</th><th>Возможные повторы</th></tr></thead><tbody id="byTruck"></tbody></table></div></div>
+<div class="panel"><h3>Доход по технике</h3><p class="help" id="registerReview"></p><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Записей</th><th>Доход с НДС</th><th>В двух реестрах</th></tr></thead><tbody id="byTruck"></tbody></table></div></div>
         <div class="panel manual-panel"><h3>Контрольные суммы по городам</h3><p class="help">Контрольные суммы для сверки. Доход рассчитывается по рейсам.</p><div class="form-grid"><label>Месяц<input type="month" id="tripTotalsMonth"></label><label>Заинск, ₽<input type="number" min="0" step="0.01" id="tripTotalZainsk"></label><label>Альметьевск, ₽<input type="number" min="0" step="0.01" id="tripTotalAlmetyevsk"></label><label>Бугульма, ₽<input type="number" min="0" step="0.01" id="tripTotalBugulma"></label><label>Азнакаево, ₽<input type="number" min="0" step="0.01" id="tripTotalAznakaevo"></label></div><button class="btn btn-primary" id="saveTripTotals">Сохранить итоги за месяц</button><div id="tripTotalsMessage" class="message"></div><div class="table-wrap"><table><thead><tr><th>Месяц</th><th>Заинск</th><th>Альметьевск</th><th>Бугульма</th><th>Азнакаево</th><th>Всего</th><th>КМ за рейсы</th><th class="action-column"></th></tr></thead><tbody id="tripTotalsTable"></tbody></table></div></div>
         <div class="panel manual-panel"><h3>Добавить рейс или несколько рейсов</h3><div class="form-grid">
           <label>С даты<input type="date" id="tripDate"></label><label>По дату<input type="date" id="tripDateTo"></label>
@@ -380,5 +380,5 @@ body{background:radial-gradient(ellipse at 86% 0,#c9dffc,transparent 58%),var(--
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=145"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=146"></script>
 </body></html>
