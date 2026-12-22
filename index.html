@@ -50,7 +50,7 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
 .quarry{position:absolute;height:100%;right:0;bottom:0;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 36%)}
 .summit-copy{padding:32px 3.5%;background:linear-gradient(90deg,#102441 0%,#102441dd 31%,transparent 62%)}
 .scope{font-weight:600;color:#c5dafa;font-size:15px}
-#dashIncome{display:block;font-size:clamp(28px,3vw,48px);letter-spacing:-.04em;margin:8px 0 24px}
+#dashProfit{display:block;font-size:clamp(28px,3vw,48px);letter-spacing:-.04em;margin:8px 0 24px}
 .balance{display:flex;font-size:12px;color:#bed2ee;gap:22px}
 .balance div+div{border-left:1px solid #ffffff36;padding-left:22px}
 .balance b{display:block;margin-top:6px;color:white;font-size:clamp(15px,1.3vw,21px)}
@@ -84,7 +84,54 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
 .rank i{background:linear-gradient(90deg,#365ee5,#6399ff)}
 .rank:nth-child(2) i{background:linear-gradient(90deg,#0e998b,#33ceae)}
 @media(max-width:1120px){.visual-grid{grid-template-columns:1fr}.parts{min-height:0}.quarry{right:-55px;height:87%}}
-@media(max-width:680px){.quarry{height:138px;right:-42px}.summit-copy{padding:22px 18px 126px;background:none}.balance{gap:10px;font-size:11px}.balance div+div{padding-left:10px}.balance b{font-size:13px}#dashIncome{margin-bottom:15px}.rank{grid-template-columns:83px 1fr 118px;gap:6px;font-size:11px}.key{font-size:11px;gap:4px}.donut b{font-size:13px}.parts{grid-template-columns:43% 1fr;gap:4%}#insights .panel{padding:16px}.visual-grid{gap:0}}
+@media(max-width:680px){.quarry{height:138px;right:-42px}.summit-copy{padding:22px 18px 126px;background:none}.balance{gap:10px;font-size:11px}.balance div+div{padding-left:10px}.balance b{font-size:13px}#dashProfit{margin-bottom:15px}.rank{grid-template-columns:83px 1fr 118px;gap:6px;font-size:11px}.key{font-size:11px;gap:4px}.donut b{font-size:13px}.parts{grid-template-columns:43% 1fr;gap:4%}#insights .panel{padding:16px}.visual-grid{gap:0}}
+:root{--bg:#e6edf6;--ink:#112945;--muted:#526980;--line:#d5e1ef;--blue:#245ddc;--panel:#f8fbff;--shadow:0 6px 20px #173a6410}
+body{background:radial-gradient(ellipse at 86% 0,#c9dffc,transparent 58%),var(--bg);background-attachment:fixed}
+.sidebar{background:linear-gradient(170deg,#102746,#091428);overflow-y:auto}
+.nav-link.active{background:linear-gradient(115deg,#2351b6,#1a4288);box-shadow:inset 3px 0 #67d8ed}
+.brand-mark{background:linear-gradient(135deg,#367bf6,#12b4bd)}
+.panel,.vehicle-card,.stat-card,.finance-big-card{border-radius:18px}
+.page>.section-toolbar,.report-filter{border-radius:18px;padding:20px 24px;color:#fff;background:radial-gradient(ellipse at right top,#306292,transparent 65%),#112b50;box-shadow:var(--shadow)}
+.page>.section-toolbar h2{color:white;margin:0 0 6px}
+.page>.section-toolbar p{color:#d5e8ff}
+.page>.section-toolbar .btn-ghost{background:#e8f1ff}
+#fleetMix{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
+.machine-badge{display:flex;align-items:center;gap:12px;padding:14px;background:#19365b;color:white;border-radius:16px}
+.machine-badge svg{width:38px;fill:none;stroke:#ffbd53;stroke-width:1.9;stroke-linejoin:round;flex-shrink:0}
+.machine-badge:nth-child(even) svg{stroke:#61dfcf}
+.machine-badge b{font-size:21px}
+.machine-badge small{display:block;color:#dbebfc;font-size:12px}
+.page .stat-card,.page .finance-big-card{background:linear-gradient(135deg,#173862,#214f89);color:#fff;border:0;min-width:0}
+.page :is(.stat-card,.finance-big-card):nth-child(4n+2){background:linear-gradient(135deg,#144354,#11736e)}
+.page :is(.stat-card,.finance-big-card):nth-child(4n+3){background:linear-gradient(135deg,#383864,#544f91)}
+.page .stat-card:nth-child(4n+4),.page .finance-big-card.profit{background:linear-gradient(135deg,#114962,#17695f)}
+.page .finance-big-card.loss{background:linear-gradient(135deg,#692d49,#a44152)}
+.page .stat-card :is(.stat-label,.stat-note),.page .finance-big-card :is(span,small){color:#e0edff}
+.page .stat-card .stat-value,.page .finance-big-card strong{color:white;overflow-wrap:anywhere;font-size:clamp(17px,1.48vw,25px);clear:both}
+.page .stat-icon{background:#ffffff20;color:white;margin-bottom:6px}
+.page .vehicle-card{background:linear-gradient(135deg,#f8fbff,#ddebfa)}
+.page .vehicle-card.selected{background:#cee3ff;border-color:#457bef}
+.page table thead th{background:#1b3c64;color:#eaf3ff}
+.page table tbody tr:nth-child(even) td{background:#eaf1fa}
+.page table tbody tr:hover td{background:#dcecff}
+.page .table-wrap{border-radius:12px}
+.report-filter{display:flex;flex-wrap:wrap;gap:16px;margin:-8px 0 16px;padding:14px 22px;background:#254b74;align-items:center}
+.report-filter label{display:flex;gap:12px;align-items:center;color:white}
+.report-filter label[hidden]{display:none}
+.report-filter :is(input,select){width:auto;margin:0;min-width:130px}
+#reportStats{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}
+#reportStats .stat-card:nth-child(3){order:-1;background:linear-gradient(130deg,#283858,#36549d)}
+#netPanel{background:linear-gradient(120deg,#102746,#142f51);color:white;border:0;padding:24px}
+#netPanel :is(h3,p,.sign-key){color:#e5f1ff}
+.sign-key{font-size:12px}
+.net-row{display:grid;grid-template-columns:100px 1fr 150px;align-items:center;gap:14px;padding:10px 0;font-size:13px;font-variant-numeric:tabular-nums}
+.net-row strong{text-align:right;color:#5ee9c2}
+.net-row.minus strong{color:#ffac91}
+.net-row span{position:relative;background:#ffffff0d;height:13px;border-radius:8px}
+.net-row span:after{content:"";position:absolute;left:50%;top:-10px;height:33px;width:1px;background:#8ca9c8}
+.net-row i{position:absolute;height:100%;left:50%;background:linear-gradient(90deg,#159f97,#5ee9c2);border-radius:0 6px 6px 0}
+.net-row.minus i{right:50%;left:auto;background:linear-gradient(90deg,#ff916f,#d85a61);border-radius:6px 0 0 6px}
+@media(max-width:680px){#reportStats,#fleetMix{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.machine-badge{padding:10px;gap:7px}.machine-badge svg{width:28px}.machine-badge small{font-size:10px}.net-row{grid-template-columns:76px 1fr 112px;font-size:11px;gap:5px}#netPanel,.page>.section-toolbar,.report-filter{padding:14px}.report-filter label{width:100%;justify-content:space-between}.sign-key{display:none}.page .stat-card .stat-value{font-size:15px}.page>.section-toolbar{flex-wrap:wrap}}
 </style></head>
 <body>
 <div id="gate"><div><strong>МОЙ АВТОПАРК</strong><h1 id="gateTitle">Загрузка данных…</h1><p role="status" id="gateStatus"></p></div></div>
@@ -136,7 +183,7 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
 <path fill="#1b3864" d="M0 137l110 8 74 13 64-9 92 14 159-17 73-36 68-4v134H0Z"/>
 <path fill="#142e51" d="M0 199l169-18 174 7 193-10 104-31v93H0Z"/>
 <path d="M0 217l640-21m-233 35 196-19M125 231l162-12" stroke="#6288ae" stroke-width="3" opacity=".5"/>
-<g transform="translate(165 0)">
+<g fill="#152e4e" stroke="#152e4e" stroke-linejoin="round"><path d="M296 150L531 20l5 8-226 134Z"/><path d="M523 29v70m10-74v74" fill="none" stroke-width="2"/><path d="M520 95h16l-4 12h-8Z"/><path d="M528 105v6a5 5 0 1 1-5 5" fill="none" stroke-width="3"/><path d="M525 24l12-5 6 10-13 6z" fill="#ffb02d"/></g><g transform="translate(165 0)">
 <ellipse cx="225" cy="203" rx="191" ry="9" fill="#081631" opacity=".68"/>
 <path d="M80 164H387v19H80Z" fill="#0c1e39"/><path d="M159 173h98v18h-98z" fill="#667d95"/>
 <path d="M84 136h243l35 25H88z" fill="#102741"/>
@@ -158,13 +205,13 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
 <use href="#tyre" x="125" y="181"/><use href="#tyre" x="292" y="181"/><use href="#tyre" x="345" y="181"/>
 <path d="M176 161h67v28h-67z" fill="#a3b8c5"/><path d="M189 161v28m41-28v28" stroke="#475c73" stroke-width="5"/>
 </g></svg>
-<div class="summit-copy"><div class="scope">Доход самосвалов · <span id="scopeLabel"></span></div><strong id="dashIncome"></strong><div class="balance"><div>Расходы<b id="dashExpenses"></b></div><div>Итог с лизингом<b id="dashProfit"></b></div></div></div>
+<div class="summit-copy"><div class="scope">Чистый итог с лизингом · <span id="scopeLabel"></span></div><strong id="dashProfit"></strong><div class="balance"><div>Расходы<b id="dashExpenses"></b></div><div>Доходы<b id="dashIncome"></b></div></div></div>
 </div>
-<div class="insight-head"><h2>Аналитика</h2><select id="insightMonth" aria-label="Период аналитики"></select></div>
+<div id="fleetMix"></div><div class="insight-head"><h2>Аналитика</h2><select id="insightMonth" aria-label="Период аналитики"></select></div>
 <div id="insights"></div>
 <div class="stats-grid" id="dashboardStats"></div><div class="panel" id="transitcardStatus" aria-live="polite"><div class="empty-state">Проверяем синхронизацию TransitCard…</div></div><div class="panel fleet-alerts-panel"><div class="panel-head"><div><h3>Уведомления автопарка</h3><p>GPS и сроки обслуживания</p></div><span class="gps-updated" id="fleetAlertCount">Проверка</span></div><div id="fleetAlerts" class="recent-list"><div class="empty-state">Проверяем данные…</div></div></div>
         <div class="content-grid">
-          <div class="panel"><div class="panel-head"><div><h3>Состояние машин</h3><p>Государственные номера</p></div><button class="text-btn" data-goto="fleet">Весь автопарк →</button></div><div id="dashboardFleet" class="mini-fleet"></div></div>
+          <div class="panel"><div class="panel-head"><div><h3>Состав парка</h3><p>По типам техники</p></div><button class="text-btn" data-goto="fleet">Весь автопарк →</button></div><div id="dashboardFleet" class="mini-fleet"></div></div>
           <div class="panel"><div class="panel-head"><div><h3>Последние операции</h3><p>Недавно добавленные записи</p></div></div><div id="recentOperations" class="recent-list"></div></div>
         </div>
         <div class="notice"><b>GPS:</b> просмотр координат защищён кодом доступа; не публикуйте его на открытых страницах.</div>
@@ -295,7 +342,7 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
       <section class="page" id="page-trips">
         <div class="section-toolbar"><div><h2>Учёт рейсов</h2><p>Записывайте поездки по каждой машине. Пока рейсы добавляются вручную — автоматическое определение через GPStat ещё не подтверждено.</p></div><button class="btn btn-ghost" data-export="trips">Скачать CSV</button></div>
         <div class="stats-grid compact" id="tripStats"></div>
-<div class="panel"><h3>Доход по самосвалам</h3><p class="help" id="registerReview"></p><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Записей</th><th>Доход с НДС</th><th>Возможные повторы</th></tr></thead><tbody id="byTruck"></tbody></table></div></div>
+<div class="panel"><h3>Доход по технике</h3><p class="help" id="registerReview"></p><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Записей</th><th>Доход с НДС</th><th>Возможные повторы</th></tr></thead><tbody id="byTruck"></tbody></table></div></div>
         <div class="panel manual-panel"><h3>Контрольные суммы по городам</h3><p class="help">Контрольные суммы для сверки. Доход рассчитывается по рейсам.</p><div class="form-grid"><label>Месяц<input type="month" id="tripTotalsMonth"></label><label>Заинск, ₽<input type="number" min="0" step="0.01" id="tripTotalZainsk"></label><label>Альметьевск, ₽<input type="number" min="0" step="0.01" id="tripTotalAlmetyevsk"></label><label>Бугульма, ₽<input type="number" min="0" step="0.01" id="tripTotalBugulma"></label><label>Азнакаево, ₽<input type="number" min="0" step="0.01" id="tripTotalAznakaevo"></label></div><button class="btn btn-primary" id="saveTripTotals">Сохранить итоги за месяц</button><div id="tripTotalsMessage" class="message"></div><div class="table-wrap"><table><thead><tr><th>Месяц</th><th>Заинск</th><th>Альметьевск</th><th>Бугульма</th><th>Азнакаево</th><th>Всего</th><th>КМ за рейсы</th><th class="action-column"></th></tr></thead><tbody id="tripTotalsTable"></tbody></table></div></div>
         <div class="panel manual-panel"><h3>Добавить рейс или несколько рейсов</h3><div class="form-grid">
           <label>С даты<input type="date" id="tripDate"></label><label>По дату<input type="date" id="tripDateTo"></label>
@@ -314,10 +361,15 @@ html[data-owner] #page-fleet .section-toolbar{flex-wrap:wrap}
         <div class="panel import-panel"><h3>Загрузить реестр по часовой ставке Excel</h3><div class="form-grid"><label>Файл часового реестра (.xlsx, .xls)<input type="file" id="hourlyExcelFile" accept=".xlsx,.xls"></label></div><div class="help">Поддерживаются вкладки «Азнакаево» и «Альметьевск». Импортируются часы работы и ожидания, GPS-часы, водитель, машина и стоимость с НДС. Сначала проверьте предпросмотр.</div><button class="btn btn-primary" id="previewHourlyExcel">Проверить часовой Excel</button><div id="hourlyExcelMessage" class="message"></div><div id="hourlyExcelPreview" class="import-preview"></div><button class="btn btn-primary" id="commitHourlyExcel" disabled>Подтвердить загрузку часовых записей</button></div><div class="panel"><div class="panel-head"><h3>Доход по городам из Excel</h3></div><div class="stats-grid compact" id="tripCityStats"></div></div>
         <div class="panel"><div class="panel-head"><h3>Список рейсов</h3><button class="btn btn-ghost" id="deleteAllTrips" type="button">Удалить все рейсы</button></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Машина</th><th>Водитель</th><th>Место проведения / пункт</th><th>Км / часы</th><th>Доход</th><th class="action-column"></th></tr></thead><tbody id="tripTable"></tbody></table></div></div>
       </section>
-      <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по выбранному периоду.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="panel"><h3>Заработок конкретной машины за месяц</h3><p class="help">Выберите месяц и один из семи самосвалов — ниже покажется его доход за этот месяц.</p><div class="form-grid"><label>Месяц<input type="month" id="vehicleEarningsMonth"></label><label>Машина<select id="vehicleEarningsSelect"><option value="М232ОТ716">М232ОТ716</option><option value="М243ОТ716">М243ОТ716</option><option value="М852ОХ716">М852ОХ716</option><option value="М874ОХ716">М874ОХ716</option><option value="М903ОХ716">М903ОХ716</option><option value="Х033ТЕ716">Х033ТЕ716</option><option value="Х561ТВ716">Х561ТВ716</option></select></label></div><div class="stats-grid compact" id="vehicleEarningsStats"></div></div><div class="panel"><div class="stats-grid compact" id="reportStats"></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Страховки и прочее, ₽</th><th>Лизинг, ₽</th><th>Амортизация (оценка), ₽</th><th>Накладные, ₽</th><th>Зарплата, ₽</th><th>Прочие расходы, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
+      <section class="page" id="page-reports"><div class="section-toolbar"><div><h2>Отчёты и статистика</h2><p>Сводные показатели по выбранному периоду.</p></div><button class="btn btn-primary" id="exportReport">Экспорт отчёта CSV</button></div><div class="report-filter"><label>Период<select id="reportPeriodSelect"><option value="all">Всё время</option><option value="month">Месяц</option><option value="year">Год</option><option value="day">День</option><option value="custom">Свой период</option></select></label>
+<label id="reportMonthWrap" hidden>Месяц<input type="month" id="reportMonth"></label><label id="reportYearWrap" hidden>Год<input type="number" min="2000" max="2100" id="reportYear"></label>
+<label id="reportDayWrap" hidden>Дата<input type="date" id="reportDay"></label><label id="reportFromWrap" hidden>С<input type="date" id="reportFrom"></label><label id="reportToWrap" hidden>По<input type="date" id="reportTo"></label></div>
+<div class="stats-grid" id="reportStats"></div>
+<div class="panel" id="netPanel"><div class="panel-head"><div><h3>Результат по технике</h3><p>После расходов и лизинга · машины с операциями</p></div><div class="sign-key">− Убыток　 + Прибыль</div></div><div id="netBars"></div></div>
+<div class="panel"><h3>Заработок конкретной машины за месяц</h3><p class="help">Выберите месяц и технику из списка — ниже покажется его доход за этот месяц.</p><div class="form-grid"><label>Месяц<input type="month" id="vehicleEarningsMonth"></label><label>Машина<select id="vehicleEarningsSelect"><option value="М232ОТ716">М232ОТ716</option><option value="М243ОТ716">М243ОТ716</option><option value="М852ОХ716">М852ОХ716</option><option value="М874ОХ716">М874ОХ716</option><option value="М903ОХ716">М903ОХ716</option><option value="Х033ТЕ716">Х033ТЕ716</option><option value="Х561ТВ716">Х561ТВ716</option></select></label></div><div class="stats-grid compact" id="vehicleEarningsStats"></div></div><div class="panel"><div class="table-wrap"><table><thead><tr><th>Машина</th><th>Топливо, л</th><th>Топливо, ₽</th><th>Штрафы, ₽</th><th>Комиссии, ₽</th><th>Ремонты, ₽</th><th>Страховки и прочее, ₽</th><th>Лизинг, ₽</th><th>Амортизация (оценка), ₽</th><th>Накладные, ₽</th><th>Зарплата, ₽</th><th>Прочие расходы, ₽</th><th>Доходы, ₽</th><th>Расходы, ₽</th><th>Результат, ₽</th></tr></thead><tbody id="reportTable"></tbody></table></div></div></section>
       <footer>Мой автопарк · <span id="footerYear"></span></footer>
     </main>
   </div><script>
   (function(){const meta=document.querySelector('meta[name="viewport"]'),btn=document.getElementById("desktopViewToggle");if(!meta||!btn)return;let desktop=localStorage.getItem("fleetDesktopView")==="1";function apply(){document.body.classList.toggle("desktop-layout",desktop);meta.content=desktop?"width=1280, initial-scale=0.32, maximum-scale=1":"width=device-width, initial-scale=1.0";btn.textContent=desktop?"Мобильная версия":"Версия ПК";}btn.addEventListener("click",()=>{desktop=!desktop;localStorage.setItem("fleetDesktopView",desktop?"1":"0");apply();});apply();})();
-  </script><div class="toast" id="toast"></div><script src="script.js?v=143"></script>
+  </script><div class="toast" id="toast"></div><script src="script.js?v=144"></script>
 </body></html>
