@@ -97,7 +97,7 @@ body{background:radial-gradient(ellipse at 86% 0,#c9dffc,transparent 58%),var(--
 .page>.section-toolbar .btn-ghost{background:#e8f1ff}
 #fleetMix{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:14px 0}
 .machine-badge{display:flex;align-items:center;gap:12px;padding:14px;background:#19365b;color:white;border-radius:16px}
-.machine-badge svg{width:38px;fill:none;stroke:#ffbd53;stroke-width:1.9;stroke-linejoin:round;flex-shrink:0}
+.machine-badge[data-dashboard-group]{border:2px solid transparent;cursor:pointer;text-align:left;font:inherit;transition:border-color .15s,transform .15s}\n.machine-badge[data-dashboard-group]:hover{transform:translateY(-2px)}\n.machine-badge[data-dashboard-group][aria-pressed="true"]{border-color:#ffbd53;background:#24538a}\n.machine-badge[data-dashboard-group]:focus-visible{outline:3px solid #61dfcf;outline-offset:2px}\n.machine-badge svg{width:38px;fill:none;stroke:#ffbd53;stroke-width:1.9;stroke-linejoin:round;flex-shrink:0}
 .machine-badge:nth-child(even) svg{stroke:#61dfcf}
 .machine-badge b{font-size:21px}
 .machine-badge small{display:block;color:#dbebfc;font-size:12px}
